@@ -214,6 +214,15 @@ def test_load_submission_wrong_header_raises(tmp_path):
         mc.load_submission(str(p))
 
 
+def test_loaders_accept_excel_bom(tmp_path):
+    train = tmp_path / "train.csv"
+    train.write_text(SAMPLE_CSV, encoding="utf-8-sig")
+    assert "PRODUCT_ID" in mc.load_rows(str(train))[0]
+    sub = tmp_path / "submission.csv"
+    sub.write_text("PRODUCT_ID,PRODUCT_LENGTH\n1,2.0\n", encoding="utf-8-sig")
+    assert mc.load_submission(str(sub))[0]["PRODUCT_ID"] == "1"
+
+
 def test_load_submission_missing_file_raises(tmp_path):
     with pytest.raises(FileNotFoundError):
         mc.load_submission(str(tmp_path / "nope.csv"))

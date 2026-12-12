@@ -103,7 +103,7 @@ def challenge_score(y_true: Sequence[float], y_pred: Sequence[float], eps: float
 
 def load_rows(path: str) -> List[Dict[str, str]]:
     """Read a CSV file into a list of dict rows. Raises FileNotFoundError or ValueError."""
-    with open(path, newline="", encoding="utf-8") as fh:
+    with open(path, newline="", encoding="utf-8-sig") as fh:
         reader = csv.DictReader(fh)
         if reader.fieldnames is None:
             raise ValueError(f"file has no header row: {path}")
@@ -126,7 +126,7 @@ def save_submission(path: str, ids: Sequence, predictions: Sequence[float]) -> N
 def load_submission(path: str) -> List[Dict[str, str]]:
     """Read a submission CSV and check that it has the expected columns."""
     rows = load_rows(path)
-    with open(path, newline="", encoding="utf-8") as fh:
+    with open(path, newline="", encoding="utf-8-sig") as fh:
         header = next(csv.reader(fh), [])
     if header != [ID_COLUMN, TARGET]:
         raise ValueError(f"submission header must be {[ID_COLUMN, TARGET]}, got {header}")
