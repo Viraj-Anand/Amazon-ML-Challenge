@@ -1,5 +1,7 @@
 # Amazon-ML-Challenge
 
+[![tests](https://github.com/Viraj-Anand/Amazon-ML-Challenge/actions/workflows/tests.yml/badge.svg)](https://github.com/Viraj-Anand/Amazon-ML-Challenge/actions/workflows/tests.yml)
+
 My team's attempt at the Amazon ML Challenge: predict how long an Amazon product is (`PRODUCT_LENGTH`) from the information in its listing. The code is in [train.ipynb](train.ipynb).
 
 ## The data
