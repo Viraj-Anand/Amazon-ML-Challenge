@@ -228,6 +228,42 @@ def test_load_submission_missing_file_raises(tmp_path):
         mc.load_submission(str(tmp_path / "nope.csv"))
 
 
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), "abc", None])
+def test_save_submission_rejects_non_finite_before_writing(tmp_path, bad):
+    p = tmp_path / "s.csv"
+    with pytest.raises(ValueError, match="index 1"):
+        mc.save_submission(str(p), [1, 2], [1.0, bad])
+    assert not p.exists()
+
+
+@pytest.mark.parametrize("body, line", [
+    ("1,2\n2,\n", 3), ("1,2\n2,abc\n", 3), ("1,2\n2,nan\n", 3), ("1,2\n2,inf\n", 3),
+    ("1,2\n2\n", 3),            # short row
+    ("1,2\n ,3\n", 3),          # blank id
+    ("1,2\n2,3\n1,4\n", 4),     # duplicate id
+])
+def test_load_submission_names_the_bad_line(tmp_path, body, line):
+    p = tmp_path / "s.csv"
+    p.write_text("PRODUCT_ID,PRODUCT_LENGTH\n" + body, encoding="utf-8")
+    with pytest.raises(ValueError, match=f"line {line}"):
+        mc.load_submission(str(p))
+
+
+def test_evaluate_model_uses_challenge_score():
+    pytest.importorskip("numpy")
+
+    class Fake:
+        def predict(self, X):
+            return [[9.0], [22.0], [100.0]]
+
+    y = [10.0, 20.0, 1.0]
+    mae, mape_val, score = mc.evaluate_model(Fake(), None, y)
+    pred = [9.0, 22.0, 100.0]
+    assert mae == pytest.approx((1 + 2 + 99) / 3)
+    assert mape_val == pytest.approx(mc.mape(y, pred))
+    assert score == mc.challenge_score(y, pred) == 0.0
+
+
 # ---------------------------------------------------------------------------
 # Module contract
 # ---------------------------------------------------------------------------

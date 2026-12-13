@@ -114,22 +114,48 @@ def save_submission(path: str, ids: Sequence, predictions: Sequence[float]) -> N
     """Write a submission CSV with columns PRODUCT_ID, PRODUCT_LENGTH."""
     if len(ids) != len(predictions):
         raise ValueError("ids and predictions must have the same length")
+    values = []
+    for i, pred in enumerate(predictions):
+        try:
+            value = float(pred)
+        except (TypeError, ValueError):
+            value = math.nan
+        if not math.isfinite(value):
+            raise ValueError(f"prediction at index {i} is not a finite number: {pred!r}")
+        values.append(value)
     directory = os.path.dirname(os.path.abspath(path))
     os.makedirs(directory, exist_ok=True)
     with open(path, "w", newline="", encoding="utf-8") as fh:
         writer = csv.writer(fh)
         writer.writerow([ID_COLUMN, TARGET])
-        for pid, pred in zip(ids, predictions):
-            writer.writerow([pid, float(pred)])
+        writer.writerows(zip(ids, values))
 
 
 def load_submission(path: str) -> List[Dict[str, str]]:
-    """Read a submission CSV and check that it has the expected columns."""
+    """Read a submission CSV, check its columns and every row.
+
+    Raises ValueError naming the line of the first blank or repeated id, or of
+    a length that is blank, not a number, or not finite.
+    """
     rows = load_rows(path)
     with open(path, newline="", encoding="utf-8-sig") as fh:
         header = next(csv.reader(fh), [])
     if header != [ID_COLUMN, TARGET]:
         raise ValueError(f"submission header must be {[ID_COLUMN, TARGET]}, got {header}")
+    seen = set()
+    for line, row in enumerate(rows, start=2):  # ponytail: assumes one line per row (no quoted newlines)
+        pid = (row[ID_COLUMN] or "").strip()
+        if not pid:
+            raise ValueError(f"line {line}: blank {ID_COLUMN}")
+        if pid in seen:
+            raise ValueError(f"line {line}: duplicate {ID_COLUMN} {pid!r}")
+        seen.add(pid)
+        try:
+            value = float(row[TARGET])
+        except (TypeError, ValueError):
+            value = math.nan
+        if not math.isfinite(value):
+            raise ValueError(f"line {line}: {TARGET} is not a finite number: {row[TARGET]!r}")
     return rows
 
 
@@ -182,9 +208,8 @@ def evaluate_model(model, X_test, y_test):
     y_pred = np.asarray(model.predict(X_test)).flatten()
     y_true = np.asarray(y_test, dtype=float).flatten()
     mae = float(np.mean(np.abs(y_true - y_pred)))
-    mape_val = mape(y_true.tolist(), y_pred.tolist())
-    score = min(100.0, max(0.0, 100.0 * (1.0 - mape_val)))
-    return mae, mape_val, score
+    y_true, y_pred = y_true.tolist(), y_pred.tolist()
+    return mae, mape(y_true, y_pred), challenge_score(y_true, y_pred)
 
 
 def predict(model, scaler, X):
