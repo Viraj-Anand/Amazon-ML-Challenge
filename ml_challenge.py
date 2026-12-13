@@ -10,6 +10,7 @@ from __future__ import annotations
 import csv
 import math
 import os
+import warnings
 from typing import Dict, List, Sequence
 
 TARGET = "PRODUCT_LENGTH"
@@ -61,6 +62,8 @@ def trim_percentiles(rows: List[Dict], lower: float = 0.1, upper: float = 0.9, k
     """Keep rows whose `key` is strictly inside the (lower, upper) quantile range.
 
     `rows` is a list of dicts (for example from `load_rows`). Empty input gives [].
+    A non-numeric value raises ValueError naming the row index and value; rows
+    whose value is NaN are dropped (with a warning) before the quantiles are computed.
     """
     if not (0 <= lower < upper <= 1):
         raise ValueError("Invalid percentile bounds")
@@ -68,16 +71,33 @@ def trim_percentiles(rows: List[Dict], lower: float = 0.1, upper: float = 0.9, k
         return []
     if any(key not in r for r in rows):
         raise ValueError(f"rows must contain '{key}'")
-    s = sorted(float(r[key]) for r in rows)
+    kept = []  # (value, row) pairs with non-NaN values
+    dropped = 0
+    for i, r in enumerate(rows):
+        raw = r[key]
+        try:
+            value = float(raw)
+        except (TypeError, ValueError):
+            raise ValueError(f"row at index {i}: {key} is not a number: {raw!r}") from None
+        if math.isnan(value):
+            dropped += 1
+            continue
+        kept.append((value, r))
+    if dropped:
+        warnings.warn(f"trim_percentiles dropped {dropped} row(s) with NaN {key}")
+    if not kept:
+        return []
+    s = sorted(v for v, _ in kept)
     lo_v = _percentile(s, lower * 100)
     hi_v = _percentile(s, upper * 100)
-    return [r for r in rows if lo_v < float(r[key]) < hi_v]
+    return [r for v, r in kept if lo_v < v < hi_v]
 
 
 def mape(y_true: Sequence[float], y_pred: Sequence[float], eps: float = EPS) -> float:
     """Mean absolute percentage error, as a fraction (0.1 == 10%).
 
     Each term is |y - p| / max(|y|, eps); the eps guard avoids division by zero.
+    Raises ValueError naming the first index whose y_true or y_pred is NaN or infinite.
     """
     if len(y_true) != len(y_pred):
         raise ValueError("y_true and y_pred must have the same length")
@@ -85,10 +105,13 @@ def mape(y_true: Sequence[float], y_pred: Sequence[float], eps: float = EPS) -> 
         raise ValueError("cannot score empty data")
     if eps <= 0:
         raise ValueError("eps must be positive")
-    errors = [
-        abs(float(t) - float(p)) / max(abs(float(t)), eps)
-        for t, p in zip(y_true, y_pred)
-    ]
+    pairs = []
+    for i, (t, p) in enumerate(zip(y_true, y_pred)):
+        ft, fp = float(t), float(p)
+        if not (math.isfinite(ft) and math.isfinite(fp)):
+            raise ValueError(f"value at index {i} is not finite: y_true={t!r}, y_pred={p!r}")
+        pairs.append((ft, fp))
+    errors = [abs(ft - fp) / max(abs(ft), eps) for ft, fp in pairs]
     return sum(errors) / len(errors)
 
 

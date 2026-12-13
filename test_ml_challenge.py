@@ -285,3 +285,17 @@ def test_no_heavy_imports_at_module_level():
         elif isinstance(node, ast.ImportFrom) and node.module:
             top_level.append(node.module.split(".")[0])
     assert HEAVY.isdisjoint(top_level), f"heavy imports at module level: {HEAVY & set(top_level)}"
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), "nan"])
+def test_mape_rejects_non_finite_naming_index(bad):
+    with pytest.raises(ValueError, match="index 1"):
+        mc.mape([1.0, bad], [1.0, 1.0])
+
+
+def test_trim_percentiles_names_bad_row_and_drops_nan_with_warning():
+    with pytest.raises(ValueError, match=r"index 1.*'abc'"):
+        mc.trim_percentiles(_rows([10, "abc", 30]))
+    with pytest.warns(UserWarning, match="dropped 1"):
+        kept = mc.trim_percentiles(_rows([10, "nan", 20, 30, 40]), lower=0.25, upper=0.75)
+    assert [float(r["PRODUCT_LENGTH"]) for r in kept] == [20.0, 30.0]
