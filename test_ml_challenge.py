@@ -299,3 +299,10 @@ def test_trim_percentiles_names_bad_row_and_drops_nan_with_warning():
     with pytest.warns(UserWarning, match="dropped 1"):
         kept = mc.trim_percentiles(_rows([10, "nan", 20, 30, 40]), lower=0.25, upper=0.75)
     assert [float(r["PRODUCT_LENGTH"]) for r in kept] == [20.0, 30.0]
+
+
+def test_save_submission_rejects_duplicate_id(tmp_path):
+    out = tmp_path / "s.csv"
+    with pytest.raises(ValueError, match="duplicate"):
+        mc.save_submission(str(out), ["a", " a "], [1.0, 2.0])
+    assert not out.exists()

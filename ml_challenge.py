@@ -137,6 +137,11 @@ def save_submission(path: str, ids: Sequence, predictions: Sequence[float]) -> N
     """Write a submission CSV with columns PRODUCT_ID, PRODUCT_LENGTH."""
     if len(ids) != len(predictions):
         raise ValueError("ids and predictions must have the same length")
+    seen = set()
+    for pid in map(lambda x: str(x).strip(), ids):
+        if pid in seen:
+            raise ValueError(f"duplicate {ID_COLUMN} {pid!r}")
+        seen.add(pid)
     values = []
     for i, pred in enumerate(predictions):
         try:
