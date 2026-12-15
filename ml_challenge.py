@@ -41,6 +41,8 @@ def _iqr_bounds(values: Sequence[float], iqr_factor: float):
     if iqr_factor < 0:
         raise ValueError("iqr_factor must be non-negative")
     s = sorted(float(v) for v in values)
+    if not all(math.isfinite(v) for v in s):
+        raise ValueError("data must be finite (no NaN or infinity)")
     q1, q3 = _percentile(s, 25), _percentile(s, 75)
     iqr = q3 - q1
     return q1 - iqr_factor * iqr, q3 + iqr_factor * iqr

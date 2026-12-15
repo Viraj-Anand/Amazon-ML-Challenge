@@ -306,3 +306,9 @@ def test_save_submission_rejects_duplicate_id(tmp_path):
     with pytest.raises(ValueError, match="duplicate"):
         mc.save_submission(str(out), ["a", " a "], [1.0, 2.0])
     assert not out.exists()
+
+
+def test_iqr_rejects_non_finite():
+    for bad in (float("nan"), float("inf")):
+        with pytest.raises(ValueError):
+            mc.detect_outliers_iqr([1, 2, 3, bad])
