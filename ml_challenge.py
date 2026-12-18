@@ -190,6 +190,49 @@ def load_submission(path: str) -> List[Dict[str, str]]:
     return rows
 
 
+def compute_mae(submission_path: str, truth_path: str) -> float:
+    """Mean absolute error between a submission CSV and a truth CSV.
+
+    Both files need PRODUCT_ID and PRODUCT_LENGTH columns (the truth file may
+    have more columns, such as train.csv). Rows are matched by PRODUCT_ID, so
+    row order does not matter. Raises ValueError if the two files do not cover
+    the same set of product ids, if the truth has a duplicate or a non-finite
+    length, or if there are no rows to score.
+    """
+    submission = load_submission(submission_path)
+    truth_rows = load_rows(truth_path)
+    if truth_rows and ID_COLUMN not in truth_rows[0]:
+        raise ValueError(f"truth file must contain {ID_COLUMN}: {truth_path}")
+
+    truth: Dict[str, float] = {}
+    for line, row in enumerate(truth_rows, start=2):
+        pid = (row[ID_COLUMN] or "").strip()
+        if pid in truth:
+            raise ValueError(f"truth line {line}: duplicate {ID_COLUMN} {pid!r}")
+        try:
+            value = float(row[TARGET])
+        except (TypeError, ValueError):
+            value = math.nan
+        if not math.isfinite(value):
+            raise ValueError(f"truth line {line}: {TARGET} is not a finite number: {row[TARGET]!r}")
+        truth[pid] = value
+
+    predicted: Dict[str, float] = {
+        (row[ID_COLUMN] or "").strip(): float(row[TARGET]) for row in submission
+    }
+    missing = sorted(set(truth) - set(predicted))
+    extra = sorted(set(predicted) - set(truth))
+    if missing or extra:
+        raise ValueError(
+            f"submission and truth ids differ: {len(missing)} missing from submission "
+            f"(e.g. {missing[:3]}), {len(extra)} not in truth (e.g. {extra[:3]})"
+        )
+    if not predicted:
+        raise ValueError("cannot compute MAE of empty data")
+    errors = [abs(predicted[pid] - truth[pid]) for pid in predicted]
+    return sum(errors) / len(errors)
+
+
 # ---------------------------------------------------------------------------
 # Baseline: median length per product type (stdlib only)
 # ---------------------------------------------------------------------------

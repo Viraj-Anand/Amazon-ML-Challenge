@@ -35,6 +35,8 @@ The notebook also finds outliers with the interquartile range method and plots t
 
 `ml_challenge.write_median_by_type_submission(train_path, test_path, out_path)` writes a submission CSV (`PRODUCT_ID`, `PRODUCT_LENGTH`) that predicts each test product's length as the median training length of its `PRODUCT_TYPE_ID`, falling back to the overall training median for unseen types.
 
+`ml_challenge.compute_mae(submission_path, truth_path)` returns the mean absolute error between a submission CSV and a truth CSV, matching rows by `PRODUCT_ID`. The two files must cover the same product ids.
+
 ## How to run
 
 ```

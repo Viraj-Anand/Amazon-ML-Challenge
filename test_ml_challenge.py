@@ -223,6 +223,52 @@ def test_loaders_accept_excel_bom(tmp_path):
     assert mc.load_submission(str(sub))[0]["PRODUCT_ID"] == "1"
 
 
+def test_compute_mae_matches_by_id_not_row_order(tmp_path):
+    truth = tmp_path / "truth.csv"
+    truth.write_text(
+        "PRODUCT_ID,TITLE,PRODUCT_LENGTH\n1,a,10\n2,b,20\n3,c,30\n", encoding="utf-8"
+    )
+    sub = tmp_path / "sub.csv"
+    # Rows are shuffled; errors are |12-10|=2, |18-20|=2, |30-30|=0 -> MAE 4/3.
+    sub.write_text("PRODUCT_ID,PRODUCT_LENGTH\n3,30\n1,12\n2,18\n", encoding="utf-8")
+    assert mc.compute_mae(str(sub), str(truth)) == pytest.approx(4 / 3)
+
+
+def test_compute_mae_perfect_submission_is_zero(tmp_path):
+    truth = tmp_path / "truth.csv"
+    truth.write_text("PRODUCT_ID,PRODUCT_LENGTH\n1,10\n2,20.5\n", encoding="utf-8")
+    sub = tmp_path / "sub.csv"
+    mc.save_submission(str(sub), [1, 2], [10.0, 20.5])
+    assert mc.compute_mae(str(sub), str(truth)) == 0.0
+
+
+def test_compute_mae_mismatched_ids_raise(tmp_path):
+    truth = tmp_path / "truth.csv"
+    truth.write_text("PRODUCT_ID,PRODUCT_LENGTH\n1,10\n2,20\n", encoding="utf-8")
+    sub = tmp_path / "sub.csv"
+    sub.write_text("PRODUCT_ID,PRODUCT_LENGTH\n1,10\n9,20\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="missing from submission"):
+        mc.compute_mae(str(sub), str(truth))
+
+
+def test_compute_mae_bad_truth_length_names_line(tmp_path):
+    truth = tmp_path / "truth.csv"
+    truth.write_text("PRODUCT_ID,PRODUCT_LENGTH\n1,10\n2,abc\n", encoding="utf-8")
+    sub = tmp_path / "sub.csv"
+    sub.write_text("PRODUCT_ID,PRODUCT_LENGTH\n1,10\n2,20\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="truth line 3"):
+        mc.compute_mae(str(sub), str(truth))
+
+
+def test_compute_mae_empty_submission_raises(tmp_path):
+    truth = tmp_path / "truth.csv"
+    truth.write_text("PRODUCT_ID,PRODUCT_LENGTH\n", encoding="utf-8")
+    sub = tmp_path / "sub.csv"
+    sub.write_text("PRODUCT_ID,PRODUCT_LENGTH\n", encoding="utf-8")
+    with pytest.raises(ValueError):
+        mc.compute_mae(str(sub), str(truth))
+
+
 def test_load_submission_missing_file_raises(tmp_path):
     with pytest.raises(FileNotFoundError):
         mc.load_submission(str(tmp_path / "nope.csv"))
