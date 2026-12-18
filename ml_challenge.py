@@ -284,6 +284,24 @@ def write_median_by_type_submission(train_path: str, test_path: str, out_path: s
     save_submission(out_path, [r[ID_COLUMN] for r in test_rows], predictions)
 
 
+def product_types_missing_from_train(train_rows: Sequence[Dict], test_rows: Sequence[Dict]) -> List[str]:
+    """Return the sorted PRODUCT_TYPE_IDs that appear in test_rows but not in train_rows.
+
+    Types are compared after stripping whitespace, as in median_by_type_predictions.
+    Each missing type is listed once. Empty train_rows is allowed, in which case every
+    test type is missing. Raises ValueError if a row has no PRODUCT_TYPE_ID.
+    """
+    for i, r in enumerate(train_rows):
+        if TYPE_COLUMN not in r:
+            raise ValueError(f"train row at index {i} has no {TYPE_COLUMN}")
+    for i, r in enumerate(test_rows):
+        if TYPE_COLUMN not in r:
+            raise ValueError(f"test row at index {i} has no {TYPE_COLUMN}")
+    train_types = {str(r[TYPE_COLUMN]).strip() for r in train_rows}
+    test_types = {str(r[TYPE_COLUMN]).strip() for r in test_rows}
+    return sorted(test_types - train_types)
+
+
 # ---------------------------------------------------------------------------
 # Heavy ML helpers (lazy imports: numpy / scikit-learn / TensorFlow)
 # ---------------------------------------------------------------------------

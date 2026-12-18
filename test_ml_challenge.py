@@ -385,6 +385,54 @@ def test_write_median_by_type_submission_round_trip(tmp_path):
     assert out.read_text(encoding="utf-8").splitlines()[0] == "PRODUCT_ID,PRODUCT_LENGTH"
 
 
+def test_product_types_missing_from_train_lists_unseen_types_sorted():
+    train = _typed_rows([("1", 10), ("2", 20)])
+    test = [
+        {"PRODUCT_ID": "a", "PRODUCT_TYPE_ID": "9"},
+        {"PRODUCT_ID": "b", "PRODUCT_TYPE_ID": "1"},
+        {"PRODUCT_ID": "c", "PRODUCT_TYPE_ID": "5"},
+        {"PRODUCT_ID": "d", "PRODUCT_TYPE_ID": "9"},
+    ]
+    assert mc.product_types_missing_from_train(train, test) == ["5", "9"]
+
+
+def test_product_types_missing_from_train_none_missing():
+    train = _typed_rows([("1", 10), ("2", 20)])
+    test = [{"PRODUCT_ID": "a", "PRODUCT_TYPE_ID": "2"}]
+    assert mc.product_types_missing_from_train(train, test) == []
+
+
+def test_product_types_missing_from_train_ignores_train_only_types():
+    train = _typed_rows([("1", 10), ("7", 70)])
+    test = [{"PRODUCT_ID": "a", "PRODUCT_TYPE_ID": "1"}]
+    assert mc.product_types_missing_from_train(train, test) == []
+
+
+def test_product_types_missing_from_train_strips_whitespace():
+    train = [{"PRODUCT_ID": "1", "PRODUCT_TYPE_ID": " 1 ", "PRODUCT_LENGTH": "10"}]
+    test = [{"PRODUCT_ID": "a", "PRODUCT_TYPE_ID": "1"}, {"PRODUCT_ID": "b", "PRODUCT_TYPE_ID": "  3"}]
+    assert mc.product_types_missing_from_train(train, test) == ["3"]
+
+
+def test_product_types_missing_from_train_empty_train_lists_all_test_types():
+    test = [{"PRODUCT_ID": "a", "PRODUCT_TYPE_ID": "2"}, {"PRODUCT_ID": "b", "PRODUCT_TYPE_ID": "1"}]
+    assert mc.product_types_missing_from_train([], test) == ["1", "2"]
+
+
+def test_product_types_missing_from_train_empty_test_gives_empty():
+    assert mc.product_types_missing_from_train(_typed_rows([("1", 10)]), []) == []
+
+
+def test_product_types_missing_from_train_row_without_type_raises():
+    with pytest.raises(ValueError, match="test row at index 1"):
+        mc.product_types_missing_from_train(
+            _typed_rows([("1", 10)]),
+            [{"PRODUCT_ID": "a", "PRODUCT_TYPE_ID": "1"}, {"PRODUCT_ID": "b"}],
+        )
+    with pytest.raises(ValueError, match="train row at index 0"):
+        mc.product_types_missing_from_train([{"PRODUCT_ID": "x"}], [])
+
+
 def test_write_median_by_type_submission_requires_id_column(tmp_path):
     train = tmp_path / "train.csv"
     train.write_text("PRODUCT_ID,PRODUCT_TYPE_ID,PRODUCT_LENGTH\n1,10,100\n", encoding="utf-8")
