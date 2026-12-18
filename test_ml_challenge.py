@@ -265,6 +265,92 @@ def test_evaluate_model_uses_challenge_score():
 
 
 # ---------------------------------------------------------------------------
+# Median-by-type baseline
+# ---------------------------------------------------------------------------
+
+def _typed_rows(pairs):
+    return [
+        {"PRODUCT_ID": str(i), "PRODUCT_TYPE_ID": t, "PRODUCT_LENGTH": str(v)}
+        for i, (t, v) in enumerate(pairs)
+    ]
+
+
+def test_median_by_type_uses_per_type_median():
+    train = _typed_rows([("1", 10), ("1", 30), ("1", 20), ("2", 100), ("2", 300)])
+    test = [{"PRODUCT_ID": "a", "PRODUCT_TYPE_ID": "1"}, {"PRODUCT_ID": "b", "PRODUCT_TYPE_ID": "2"}]
+    assert mc.median_by_type_predictions(train, test) == [20.0, 200.0]
+
+
+def test_median_by_type_unseen_type_uses_overall_median():
+    train = _typed_rows([("1", 10), ("2", 20), ("2", 30), ("3", 100)])
+    # Overall median of [10, 20, 30, 100] is 25.
+    test = [{"PRODUCT_ID": "a", "PRODUCT_TYPE_ID": "99"}]
+    assert mc.median_by_type_predictions(train, test) == [25.0]
+
+
+def test_median_by_type_ignores_test_length_column():
+    train = _typed_rows([("1", 10), ("1", 20), ("1", 30)])
+    test = [{"PRODUCT_ID": "a", "PRODUCT_TYPE_ID": "1", "PRODUCT_LENGTH": "999"}]
+    assert mc.median_by_type_predictions(train, test) == [20.0]
+
+
+def test_median_by_type_empty_test_gives_empty_predictions():
+    assert mc.median_by_type_predictions(_typed_rows([("1", 10)]), []) == []
+
+
+def test_median_by_type_empty_train_raises():
+    with pytest.raises(ValueError):
+        mc.median_by_type_predictions([], [{"PRODUCT_ID": "a", "PRODUCT_TYPE_ID": "1"}])
+
+
+def test_median_by_type_bad_train_length_raises_naming_index():
+    train = _typed_rows([("1", 10), ("1", "abc")])
+    with pytest.raises(ValueError, match="index 1"):
+        mc.median_by_type_predictions(train, [])
+
+
+def test_median_by_type_nan_train_length_raises():
+    train = _typed_rows([("1", 10), ("1", "nan")])
+    with pytest.raises(ValueError, match="not finite"):
+        mc.median_by_type_predictions(train, [])
+
+
+def test_median_by_type_test_row_missing_type_raises():
+    with pytest.raises(ValueError, match="PRODUCT_TYPE_ID"):
+        mc.median_by_type_predictions(_typed_rows([("1", 10)]), [{"PRODUCT_ID": "a"}])
+
+
+def test_write_median_by_type_submission_round_trip(tmp_path):
+    train = tmp_path / "train.csv"
+    train.write_text(
+        "PRODUCT_ID,PRODUCT_TYPE_ID,PRODUCT_LENGTH\n1,10,100\n2,10,300\n3,20,50\n",
+        encoding="utf-8",
+    )
+    test = tmp_path / "test.csv"
+    test.write_text("PRODUCT_ID,PRODUCT_TYPE_ID\n7,10\n8,20\n9,30\n", encoding="utf-8")
+    out = tmp_path / "out" / "submission.csv"
+
+    mc.write_median_by_type_submission(str(train), str(test), str(out))
+
+    rows = mc.load_submission(str(out))
+    assert [r["PRODUCT_ID"] for r in rows] == ["7", "8", "9"]
+    # Type 10 -> median(100, 300) = 200; type 20 -> 50; unseen type 30 -> overall median(100, 300, 50) = 100.
+    assert [float(r["PRODUCT_LENGTH"]) for r in rows] == [200.0, 50.0, 100.0]
+    assert out.read_text(encoding="utf-8").splitlines()[0] == "PRODUCT_ID,PRODUCT_LENGTH"
+
+
+def test_write_median_by_type_submission_requires_id_column(tmp_path):
+    train = tmp_path / "train.csv"
+    train.write_text("PRODUCT_ID,PRODUCT_TYPE_ID,PRODUCT_LENGTH\n1,10,100\n", encoding="utf-8")
+    test = tmp_path / "test.csv"
+    test.write_text("PRODUCT_TYPE_ID\n10\n", encoding="utf-8")
+    out = tmp_path / "s.csv"
+    with pytest.raises(ValueError, match="PRODUCT_ID"):
+        mc.write_median_by_type_submission(str(train), str(test), str(out))
+    assert not out.exists()
+
+
+# ---------------------------------------------------------------------------
 # Module contract
 # ---------------------------------------------------------------------------
 

@@ -31,6 +31,10 @@ The notebook also finds outliers with the interquartile range method and plots t
 - My notes say we first tried random forest, linear regression and XGBoost. That code is not in this repo.
 - Next steps: use the text columns (for example TF-IDF of the title and description), keep the full range of lengths, reuse the training scaler, and compare against baselines.
 
+## Baseline submission
+
+`ml_challenge.write_median_by_type_submission(train_path, test_path, out_path)` writes a submission CSV (`PRODUCT_ID`, `PRODUCT_LENGTH`) that predicts each test product's length as the median training length of its `PRODUCT_TYPE_ID`, falling back to the overall training median for unseen types.
+
 ## How to run
 
 ```

@@ -10,6 +10,7 @@ from __future__ import annotations
 import csv
 import math
 import os
+import statistics
 import warnings
 from typing import Dict, List, Sequence
 
@@ -187,6 +188,57 @@ def load_submission(path: str) -> List[Dict[str, str]]:
         if not math.isfinite(value):
             raise ValueError(f"line {line}: {TARGET} is not a finite number: {row[TARGET]!r}")
     return rows
+
+
+# ---------------------------------------------------------------------------
+# Baseline: median length per product type (stdlib only)
+# ---------------------------------------------------------------------------
+
+def median_by_type_predictions(train_rows: Sequence[Dict], test_rows: Sequence[Dict]) -> List[float]:
+    """Predict each test row's length as the median training length of its product type.
+
+    Test rows whose PRODUCT_TYPE_ID does not appear in train_rows get the median of
+    all training lengths. Returns one prediction per test row, in the same order.
+    """
+    if not train_rows:
+        raise ValueError("train_rows must not be empty")
+    by_type: Dict[str, List[float]] = {}
+    all_lengths: List[float] = []
+    for i, r in enumerate(train_rows):
+        try:
+            ptype = str(r[TYPE_COLUMN]).strip()
+            value = float(r[TARGET])
+        except (KeyError, TypeError, ValueError):
+            raise ValueError(
+                f"train row at index {i} needs {TYPE_COLUMN} and a numeric {TARGET}"
+            ) from None
+        if not math.isfinite(value):
+            raise ValueError(f"train row at index {i}: {TARGET} is not finite: {r[TARGET]!r}")
+        by_type.setdefault(ptype, []).append(value)
+        all_lengths.append(value)
+    medians = {ptype: statistics.median(vals) for ptype, vals in by_type.items()}
+    overall = statistics.median(all_lengths)
+    predictions = []
+    for i, r in enumerate(test_rows):
+        if TYPE_COLUMN not in r:
+            raise ValueError(f"test row at index {i} has no {TYPE_COLUMN}")
+        ptype = str(r[TYPE_COLUMN]).strip()
+        predictions.append(medians.get(ptype, overall))
+    return predictions
+
+
+def write_median_by_type_submission(train_path: str, test_path: str, out_path: str) -> None:
+    """Write the median-by-type baseline to a submission CSV at out_path.
+
+    Reads the training and test CSVs, predicts each test row with
+    median_by_type_predictions and saves PRODUCT_ID, PRODUCT_LENGTH via save_submission.
+    """
+    train_rows = load_rows(train_path)
+    test_rows = load_rows(test_path)
+    if test_rows and ID_COLUMN not in test_rows[0]:
+        raise ValueError(f"test file must contain {ID_COLUMN}: {test_path}")
+    predictions = median_by_type_predictions(train_rows, test_rows)
+    save_submission(out_path, [r[ID_COLUMN] for r in test_rows], predictions)
 
 
 # ---------------------------------------------------------------------------
