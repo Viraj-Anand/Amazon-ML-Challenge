@@ -178,6 +178,14 @@ def test_challenge_score_bad_eps_raises():
         mc.challenge_score([1.0], [1.0], eps=0)
 
 
+@pytest.mark.parametrize("bad_eps", [math.inf, math.nan])
+def test_mape_rejects_non_finite_eps(bad_eps):
+    # eps=inf used to give MAPE 0 (score 100) for wrong predictions; eps=nan used to
+    # raise ZeroDivisionError on a zero true value. Both must be a ValueError now.
+    with pytest.raises(ValueError, match="eps"):
+        mc.mape([0.0, 2.0], [3.0, 4.0], eps=bad_eps)
+
+
 def test_mape_is_fraction():
     assert mc.mape([100.0, 100.0], [110.0, 80.0]) == pytest.approx(0.15)
 

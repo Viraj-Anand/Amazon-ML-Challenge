@@ -109,8 +109,10 @@ def mape(y_true: Sequence[float], y_pred: Sequence[float], eps: float = EPS) -> 
         raise ValueError("y_true and y_pred must have the same length")
     if len(y_true) == 0:
         raise ValueError("cannot score empty data")
-    if eps <= 0:
-        raise ValueError("eps must be positive")
+    # Reject NaN and inf: eps=inf makes every error 0 (a perfect score), and NaN
+    # does not guard against division by zero.
+    if not (math.isfinite(eps) and eps > 0):
+        raise ValueError("eps must be a positive finite number")
     pairs = []
     for i, (t, p) in enumerate(zip(y_true, y_pred)):
         ft, fp = float(t), float(p)
