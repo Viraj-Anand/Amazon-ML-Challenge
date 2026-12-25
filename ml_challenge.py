@@ -12,7 +12,7 @@ import math
 import os
 import statistics
 import warnings
-from typing import Dict, List, Sequence
+from typing import Dict, List, Sequence, Tuple
 
 TARGET = "PRODUCT_LENGTH"
 ID_COLUMN = "PRODUCT_ID"
@@ -127,13 +127,18 @@ def challenge_score(y_true: Sequence[float], y_pred: Sequence[float], eps: float
 # CSV I/O (stdlib only)
 # ---------------------------------------------------------------------------
 
-def load_rows(path: str) -> List[Dict[str, str]]:
-    """Read a CSV file into a list of dict rows. Raises FileNotFoundError or ValueError."""
+def _read_rows_with_lines(path: str) -> List[Tuple[int, Dict[str, str]]]:
+    """Like load_rows but pairs each row with its 1-based file line (blank lines are skipped by csv)."""
     with open(path, newline="", encoding="utf-8-sig") as fh:
         reader = csv.DictReader(fh)
         if reader.fieldnames is None:
             raise ValueError(f"file has no header row: {path}")
-        return list(reader)
+        return [(reader.line_num, row) for row in reader]
+
+
+def load_rows(path: str) -> List[Dict[str, str]]:
+    """Read a CSV file into a list of dict rows. Raises FileNotFoundError or ValueError."""
+    return [row for _, row in _read_rows_with_lines(path)]
 
 
 def save_submission(path: str, ids: Sequence, predictions: Sequence[float]) -> None:
@@ -168,13 +173,13 @@ def load_submission(path: str) -> List[Dict[str, str]]:
     Raises ValueError naming the line of the first blank or repeated id, or of
     a length that is blank, not a number, or not finite.
     """
-    rows = load_rows(path)
+    numbered = _read_rows_with_lines(path)
     with open(path, newline="", encoding="utf-8-sig") as fh:
         header = next(csv.reader(fh), [])
     if header != [ID_COLUMN, TARGET]:
         raise ValueError(f"submission header must be {[ID_COLUMN, TARGET]}, got {header}")
     seen = set()
-    for line, row in enumerate(rows, start=2):  # ponytail: assumes one line per row (no quoted newlines)
+    for line, row in numbered:
         pid = (row[ID_COLUMN] or "").strip()
         if not pid:
             raise ValueError(f"line {line}: blank {ID_COLUMN}")
@@ -187,7 +192,7 @@ def load_submission(path: str) -> List[Dict[str, str]]:
             value = math.nan
         if not math.isfinite(value):
             raise ValueError(f"line {line}: {TARGET} is not a finite number: {row[TARGET]!r}")
-    return rows
+    return [row for _, row in numbered]
 
 
 def compute_mae(submission_path: str, truth_path: str) -> float:
@@ -200,12 +205,12 @@ def compute_mae(submission_path: str, truth_path: str) -> float:
     length, or if there are no rows to score.
     """
     submission = load_submission(submission_path)
-    truth_rows = load_rows(truth_path)
-    if truth_rows and ID_COLUMN not in truth_rows[0]:
+    truth_numbered = _read_rows_with_lines(truth_path)
+    if truth_numbered and ID_COLUMN not in truth_numbered[0][1]:
         raise ValueError(f"truth file must contain {ID_COLUMN}: {truth_path}")
 
     truth: Dict[str, float] = {}
-    for line, row in enumerate(truth_rows, start=2):
+    for line, row in truth_numbered:
         pid = (row[ID_COLUMN] or "").strip()
         if pid in truth:
             raise ValueError(f"truth line {line}: duplicate {ID_COLUMN} {pid!r}")

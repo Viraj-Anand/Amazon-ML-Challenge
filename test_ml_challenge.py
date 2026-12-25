@@ -260,6 +260,21 @@ def test_compute_mae_bad_truth_length_names_line(tmp_path):
         mc.compute_mae(str(sub), str(truth))
 
 
+def test_error_line_numbers_count_blank_lines(tmp_path):
+    # csv skips the blank line, but the file still has it, so the bad row is on line 4.
+    sub = tmp_path / "sub.csv"
+    sub.write_text("PRODUCT_ID,PRODUCT_LENGTH\n1,2\n\n2,abc\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="line 4"):
+        mc.load_submission(str(sub))
+
+    truth = tmp_path / "truth.csv"
+    truth.write_text("PRODUCT_ID,PRODUCT_LENGTH\n1,2\n\n2,abc\n", encoding="utf-8")
+    good_sub = tmp_path / "good.csv"
+    good_sub.write_text("PRODUCT_ID,PRODUCT_LENGTH\n1,2\n2,2\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="truth line 4"):
+        mc.compute_mae(str(good_sub), str(truth))
+
+
 def test_compute_mae_empty_submission_raises(tmp_path):
     truth = tmp_path / "truth.csv"
     truth.write_text("PRODUCT_ID,PRODUCT_LENGTH\n", encoding="utf-8")
