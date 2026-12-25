@@ -513,6 +513,16 @@ def test_save_submission_rejects_duplicate_id(tmp_path):
     assert not out.exists()
 
 
+@pytest.mark.parametrize("blank", ["", "   "])
+def test_save_submission_rejects_blank_id_before_writing(tmp_path, blank):
+    # Regression: save_submission used to write a blank PRODUCT_ID row that
+    # load_submission then rejected. It must refuse before writing anything.
+    out = tmp_path / "s.csv"
+    with pytest.raises(ValueError, match="index 1"):
+        mc.save_submission(str(out), ["2", blank], [1.0, 2.0])
+    assert not out.exists()
+
+
 def test_iqr_rejects_non_finite():
     for bad in (float("nan"), float("inf")):
         with pytest.raises(ValueError):

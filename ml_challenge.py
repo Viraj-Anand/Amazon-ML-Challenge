@@ -146,7 +146,10 @@ def save_submission(path: str, ids: Sequence, predictions: Sequence[float]) -> N
     if len(ids) != len(predictions):
         raise ValueError("ids and predictions must have the same length")
     seen = set()
-    for pid in map(lambda x: str(x).strip(), ids):
+    for i, raw_id in enumerate(ids):
+        pid = str(raw_id).strip()
+        if not pid:
+            raise ValueError(f"id at index {i} is blank; {ID_COLUMN} must not be empty")
         if pid in seen:
             raise ValueError(f"duplicate {ID_COLUMN} {pid!r}")
         seen.add(pid)
