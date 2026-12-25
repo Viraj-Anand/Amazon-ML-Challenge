@@ -206,8 +206,12 @@ def compute_mae(submission_path: str, truth_path: str) -> float:
     """
     submission = load_submission(submission_path)
     truth_numbered = _read_rows_with_lines(truth_path)
-    if truth_numbered and ID_COLUMN not in truth_numbered[0][1]:
-        raise ValueError(f"truth file must contain {ID_COLUMN}: {truth_path}")
+    # Check the header, not the first row, so a header-only file is also caught.
+    with open(truth_path, newline="", encoding="utf-8-sig") as fh:
+        truth_header = next(csv.reader(fh), [])
+    for column in (ID_COLUMN, TARGET):
+        if column not in truth_header:
+            raise ValueError(f"truth file must contain {column}: {truth_path}")
 
     truth: Dict[str, float] = {}
     for line, row in truth_numbered:

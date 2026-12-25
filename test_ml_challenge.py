@@ -251,6 +251,16 @@ def test_compute_mae_mismatched_ids_raise(tmp_path):
         mc.compute_mae(str(sub), str(truth))
 
 
+def test_compute_mae_truth_missing_target_column_raises_value_error(tmp_path):
+    # A wrong file (no PRODUCT_LENGTH) must give a ValueError, not a bare KeyError.
+    truth = tmp_path / "truth.csv"
+    truth.write_text("PRODUCT_ID,TITLE\n1,a\n", encoding="utf-8")
+    sub = tmp_path / "sub.csv"
+    sub.write_text("PRODUCT_ID,PRODUCT_LENGTH\n1,10\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="PRODUCT_LENGTH"):
+        mc.compute_mae(str(sub), str(truth))
+
+
 def test_compute_mae_bad_truth_length_names_line(tmp_path):
     truth = tmp_path / "truth.csv"
     truth.write_text("PRODUCT_ID,PRODUCT_LENGTH\n1,10\n2,abc\n", encoding="utf-8")
