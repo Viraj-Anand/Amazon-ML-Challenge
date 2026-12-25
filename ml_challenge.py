@@ -39,8 +39,9 @@ def _percentile(sorted_vals: Sequence[float], q: float) -> float:
 def _iqr_bounds(values: Sequence[float], iqr_factor: float):
     if len(values) == 0:
         raise ValueError("data must not be empty")
-    if iqr_factor < 0:
-        raise ValueError("iqr_factor must be non-negative")
+    # Reject NaN and inf too: inf * 0 (zero IQR) gives NaN fences, which silently drop every value.
+    if not (math.isfinite(iqr_factor) and iqr_factor >= 0):
+        raise ValueError("iqr_factor must be a finite non-negative number")
     s = sorted(float(v) for v in values)
     if not all(math.isfinite(v) for v in s):
         raise ValueError("data must be finite (no NaN or infinity)")

@@ -70,6 +70,22 @@ def test_outliers_negative_factor_raises():
         mc.detect_outliers_iqr([1.0, 2.0], iqr_factor=-1)
 
 
+# Regression: a NaN factor made every fence NaN, so all values were silently dropped (returned []).
+def test_outliers_nan_factor_raises_instead_of_dropping_everything():
+    with pytest.raises(ValueError):
+        mc.remove_outliers_iqr([1.0, 2.0, 3.0], iqr_factor=float("nan"))
+    with pytest.raises(ValueError):
+        mc.detect_outliers_iqr([1.0, 2.0, 3.0], iqr_factor=float("nan"))
+
+
+# Regression: an infinite factor with zero IQR gave inf * 0 = NaN fences, so all values were dropped.
+def test_outliers_infinite_factor_raises_with_zero_iqr():
+    with pytest.raises(ValueError):
+        mc.remove_outliers_iqr([2.0, 2.0, 2.0], iqr_factor=float("inf"))
+    with pytest.raises(ValueError):
+        mc.detect_outliers_iqr([2.0, 2.0, 2.0], iqr_factor=float("inf"))
+
+
 def test_outliers_zero_factor_flags_values_outside_quartiles():
     # With factor 0 the fences are Q1 and Q3, so the middle values are kept.
     assert mc.remove_outliers_iqr([1.0, 2.0, 3.0, 4.0, 5.0], iqr_factor=0) == [2.0, 3.0, 4.0]
