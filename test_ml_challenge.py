@@ -498,6 +498,14 @@ def test_mape_rejects_non_finite_naming_index(bad):
         mc.mape([1.0, bad], [1.0, 1.0])
 
 
+@pytest.mark.parametrize("bad", ["inf", "-inf"])
+def test_trim_percentiles_rejects_infinite_value_naming_row(bad):
+    # Regression: an infinite length made the quantiles NaN or inf, so trim_percentiles
+    # silently returned [] or kept the wrong rows. It must refuse, as the other helpers do.
+    with pytest.raises(ValueError, match=r"index 4.*not finite"):
+        mc.trim_percentiles(_rows([1, 2, 3, 4, bad]))
+
+
 def test_trim_percentiles_names_bad_row_and_drops_nan_with_warning():
     with pytest.raises(ValueError, match=r"index 1.*'abc'"):
         mc.trim_percentiles(_rows([10, "abc", 30]))

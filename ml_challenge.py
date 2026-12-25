@@ -65,8 +65,8 @@ def trim_percentiles(rows: List[Dict], lower: float = 0.1, upper: float = 0.9, k
     """Keep rows whose `key` is strictly inside the (lower, upper) quantile range.
 
     `rows` is a list of dicts (for example from `load_rows`). Empty input gives [].
-    A non-numeric value raises ValueError naming the row index and value; rows
-    whose value is NaN are dropped (with a warning) before the quantiles are computed.
+    A non-numeric or infinite value raises ValueError naming the row index and value;
+    rows whose value is NaN are dropped (with a warning) before the quantiles are computed.
     """
     if not (0 <= lower < upper <= 1):
         raise ValueError("Invalid percentile bounds")
@@ -85,6 +85,8 @@ def trim_percentiles(rows: List[Dict], lower: float = 0.1, upper: float = 0.9, k
         if math.isnan(value):
             dropped += 1
             continue
+        if math.isinf(value):
+            raise ValueError(f"row at index {i}: {key} is not finite: {raw!r}")
         kept.append((value, r))
     if dropped:
         warnings.warn(f"trim_percentiles dropped {dropped} row(s) with NaN {key}")
