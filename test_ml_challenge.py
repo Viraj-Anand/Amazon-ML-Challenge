@@ -559,3 +559,25 @@ def test_iqr_rejects_non_finite():
     for bad in (float("nan"), float("inf")):
         with pytest.raises(ValueError):
             mc.detect_outliers_iqr([1, 2, 3, bad])
+
+
+# ---------------------------------------------------------------------------
+# predict: empty-input regression
+# ---------------------------------------------------------------------------
+
+class _ExplodingScaler:
+    def transform(self, X):
+        raise AssertionError("scaler.transform must not be called on empty input")
+
+
+class _ExplodingModel:
+    def predict(self, X):
+        raise AssertionError("model.predict must not be called on empty input")
+
+
+@pytest.mark.parametrize("empty", [[], ()])
+def test_predict_rejects_empty_input(empty):
+    # Regression: predict passed empty X straight to scaler.transform, which fails
+    # with an unclear sklearn error. It must refuse before touching the scaler or model.
+    with pytest.raises(ValueError, match="at least one row"):
+        mc.predict(_ExplodingModel(), _ExplodingScaler(), empty)

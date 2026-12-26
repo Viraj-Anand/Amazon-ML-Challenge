@@ -373,7 +373,12 @@ def evaluate_model(model, X_test, y_test):
 
 
 def predict(model, scaler, X):
-    """Scale X with a fitted scaler and return predictions as a 1-D array."""
+    """Scale X with a fitted scaler and return predictions as a 1-D array.
+
+    Raises ValueError if X has no rows (consistent with the other helpers).
+    """
+    if X is None or len(X) == 0:
+        raise ValueError("X must contain at least one row")
     import numpy as np
 
     X_scaled = scaler.transform(X)
