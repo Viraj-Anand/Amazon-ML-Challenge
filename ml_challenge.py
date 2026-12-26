@@ -389,7 +389,43 @@ def predict(model, scaler, X):
 # Script entry point: a quick stdlib-only sanity check (no ML libraries needed)
 # ---------------------------------------------------------------------------
 
+def baseline_score(train_path: str, test_path: str) -> float:
+    """Challenge score of the median-by-type baseline on a labelled file.
+
+    test_path must contain TARGET (e.g. a held-out slice of train.csv); the
+    baseline is fitted on train_path only.
+    """
+    train_rows, test_rows = load_rows(train_path), load_rows(test_path)
+    preds = median_by_type_predictions(train_rows, test_rows)
+    return challenge_score([float(r[TARGET]) for r in test_rows], preds)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    import argparse
+
+    ap = argparse.ArgumentParser(description="Median-by-product-type baseline.")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("baseline", help="write a baseline submission CSV")
+    p.add_argument("train")
+    p.add_argument("test")
+    p.add_argument("out")
+    p = sub.add_parser("score", help="score the baseline on a labelled file")
+    p.add_argument("train")
+    p.add_argument("labelled")
+    args = ap.parse_args(argv)
+    if args.cmd == "baseline":
+        write_median_by_type_submission(args.train, args.test, args.out)
+        print(f"wrote {args.out}")
+    else:
+        print(f"baseline score: {baseline_score(args.train, args.labelled):.2f}")
+    return 0
+
+
 if __name__ == "__main__":
+    import sys
+
+    if len(sys.argv) > 1:
+        raise SystemExit(main())
     demo = [
         {"PRODUCT_TYPE_ID": "1", "PRODUCT_LENGTH": "10"},
         {"PRODUCT_TYPE_ID": "2", "PRODUCT_LENGTH": "20"},

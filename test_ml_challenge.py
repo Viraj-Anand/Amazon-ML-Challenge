@@ -581,3 +581,17 @@ def test_predict_rejects_empty_input(empty):
     # with an unclear sklearn error. It must refuse before touching the scaler or model.
     with pytest.raises(ValueError, match="at least one row"):
         mc.predict(_ExplodingModel(), _ExplodingScaler(), empty)
+
+
+def test_cli_baseline_and_score(tmp_path, capsys):
+    import ml_challenge as m
+
+    train = tmp_path / "train.csv"
+    train.write_text("PRODUCT_ID,PRODUCT_TYPE_ID,PRODUCT_LENGTH\n1,7,10\n2,7,10\n3,8,20\n")
+    test = tmp_path / "test.csv"
+    test.write_text("PRODUCT_ID,PRODUCT_TYPE_ID\n9,7\n")
+    out = tmp_path / "sub.csv"
+    assert m.main(["baseline", str(train), str(test), str(out)]) == 0
+    assert "9" in out.read_text() and "10" in out.read_text()
+    assert m.main(["score", str(train), str(train)]) == 0
+    assert "baseline score: 100.00" in capsys.readouterr().out

@@ -48,3 +48,7 @@ pip install -r requirements.txt
 Put `train.csv` and `test.csv` next to the notebook, open `train.ipynb` in Jupyter or VS Code and run it from the top. I used Python 3.9.
 
 Lint with `ruff check .` and test with `pytest`; settings are in `pyproject.toml`, and CI runs both.
+
+## Baseline from the command line
+
+`python ml_challenge.py baseline train.csv test.csv out.csv` writes baseline predictions; `python ml_challenge.py score train.csv labelled.csv` prints the baseline score.
