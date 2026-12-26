@@ -1,0 +1,16 @@
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+exclude = ["__pycache__", ".git", "build", "dist", "*.egg-info"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["."]
+pythonpath = ["."]
+
+[tool.ruff.lint.per-file-ignores]
+# existing notebook has unused/redefined imports and whitespace-only lines
+"train.ipynb" = ["F401", "F811", "W293"]
