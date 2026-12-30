@@ -138,12 +138,30 @@ def challenge_score(y_true: Sequence[float], y_pred: Sequence[float], eps: float
 # ---------------------------------------------------------------------------
 
 def _read_rows_with_lines(path: str) -> List[Tuple[int, Dict[str, str]]]:
-    """Like load_rows but pairs each row with its 1-based file line (blank lines are skipped by csv)."""
+    """Like load_rows but pairs each row with its 1-based file line (blank lines are skipped by csv).
+
+    Raises ValueError naming the line of any row with more or fewer fields than the
+    header. csv.DictReader would otherwise fill short rows with None and collect extra
+    fields under a None key, which later turns into "None" or an empty cell.
+    """
     with open(path, newline="", encoding="utf-8-sig") as fh:
         reader = csv.DictReader(fh)
         if reader.fieldnames is None:
             raise ValueError(f"file has no header row: {path}")
-        return [(reader.line_num, row) for row in reader]
+        width = len(reader.fieldnames)
+        numbered = []
+        for row in reader:
+            line = reader.line_num
+            if None in row:
+                raise ValueError(
+                    f"line {line}: has more fields than the header ({width})"
+                )
+            if any(value is None for value in row.values()):
+                raise ValueError(
+                    f"line {line}: has fewer fields than the header ({width})"
+                )
+            numbered.append((line, row))
+        return numbered
 
 
 def load_rows(path: str) -> List[Dict[str, str]]:
@@ -162,6 +180,8 @@ def save_submission(path: str, ids: Sequence[Any], predictions: Sequence[float])
         raise ValueError("ids and predictions must have the same length")
     seen = set()
     for i, raw_id in enumerate(ids):
+        if raw_id is None:
+            raise ValueError(f"id at index {i} is None; {ID_COLUMN} must not be empty")
         pid = str(raw_id).strip()
         if not pid:
             raise ValueError(f"id at index {i} is blank; {ID_COLUMN} must not be empty")

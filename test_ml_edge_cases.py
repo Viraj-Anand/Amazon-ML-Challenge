@@ -185,3 +185,49 @@ def test_edge_cli_unknown_subcommand_exits_with_status_2():
     with pytest.raises(SystemExit) as exc:
         mc.main(["bogus"])
     assert exc.value.code == 2
+
+
+# ---------------------------------------------------------------------------
+# Ragged CSV rows (fewer or more fields than the header)
+# ---------------------------------------------------------------------------
+
+def test_edge_short_row_is_rejected_with_line_number(tmp_path):
+    path = tmp_path / "test.csv"
+    path.write_text("PRODUCT_ID,PRODUCT_TYPE_ID\n7,A\n8\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=r"line 3: has fewer fields than the header \(2\)"):
+        mc.load_rows(str(path))
+
+
+def test_edge_long_row_is_rejected_with_line_number(tmp_path):
+    path = tmp_path / "test.csv"
+    path.write_text("PRODUCT_ID,PRODUCT_TYPE_ID\n7,A,extra\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=r"line 2: has more fields than the header \(2\)"):
+        mc.load_rows(str(path))
+
+
+def test_edge_ragged_train_file_fails_before_any_output(tmp_path):
+    train = tmp_path / "train.csv"
+    test = tmp_path / "test.csv"
+    out = tmp_path / "sub.csv"
+    train.write_text("PRODUCT_ID,PRODUCT_TYPE_ID,PRODUCT_LENGTH\n1,A\n", encoding="utf-8")
+    test.write_text("PRODUCT_ID,PRODUCT_TYPE_ID\n7,A\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="line 2"):
+        mc.write_median_by_type_submission(str(train), str(test), str(out))
+    assert not out.exists()
+
+
+def test_edge_well_formed_file_with_blank_lines_still_loads(tmp_path):
+    path = tmp_path / "test.csv"
+    path.write_text("PRODUCT_ID,PRODUCT_TYPE_ID\n7,A\n\n8,B\n", encoding="utf-8")
+    rows = mc.load_rows(str(path))
+    assert rows == [
+        {"PRODUCT_ID": "7", "PRODUCT_TYPE_ID": "A"},
+        {"PRODUCT_ID": "8", "PRODUCT_TYPE_ID": "B"},
+    ]
+
+
+def test_edge_save_submission_rejects_none_id_without_writing(tmp_path):
+    out = tmp_path / "sub.csv"
+    with pytest.raises(ValueError, match="is None"):
+        mc.save_submission(str(out), [None], [1.0])
+    assert not out.exists()

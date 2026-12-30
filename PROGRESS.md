@@ -2,8 +2,10 @@
 
 ## Status
 
-- `pytest` passes: **116 passed, 1 skipped, exit code 0** (Python 3.11.9, pytest 9.0.3). Per file: `test_ml_challenge.py` 93, `test_ml_edge_cases.py` 23, `test_ml_heavy.py` 1 skipped. Counts as of the latest run, not the earlier 39-test version described below.
-- The skipped test is `test_ml_heavy.py`. It is skipped because `tensorflow` is not installed in this environment (`SKIPPED ... could not import 'tensorflow'`). Its TensorFlow, scikit-learn and numpy tests have **not been run** here.
+- `python -m pytest -q -rs` (Python 3.11.9, pytest 9.0.3, numpy, pandas and scikit-learn installed): **133 passed, 1 skipped, exit code 0**. Per file: `test_ml_challenge.py` 93, `test_ml_cli_errors.py` 9, `test_ml_edge_cases.py` 28, `test_repo_hygiene.py` 3, `test_ml_heavy.py` 1 skipped (the whole module).
+- Without numpy (a fresh venv with only pytest): **132 passed, 2 skipped**. The extra skip is `test_evaluate_model_uses_challenge_score` in `test_ml_challenge.py`, which needs numpy.
+- The skip in `test_ml_heavy.py` is `could not import 'tensorflow': No module named 'tensorflow.python'`. TensorFlow is installed but does not import here. Its TensorFlow tests have **not been run**.
+- The 3 hygiene tests in `test_repo_hygiene.py` check that generated `pytest-of-*` artifacts are git-ignored and untracked. They skip outside a git checkout; they run and pass here.
 
 ## What was wrong
 
@@ -38,7 +40,7 @@
 
 ### `test_ml_challenge.py` (rewritten)
 
-The stdlib-only tests in this file (an earlier count of 39; the current suite is 93 here plus 23 in `test_ml_edge_cases.py`) cover:
+The stdlib-only tests in this file (93 tests; see the counts in Status) cover:
 - percentile parity with the expected values, plus its error cases;
 - outlier detection and removal, including empty input, negative and zero factors;
 - trimming, including strict bounds, empty input, missing key, and invalid bounds;
@@ -54,7 +56,7 @@ Starts with `pytest.importorskip` for `numpy`, `sklearn` and `tensorflow`, so it
 
 ```
 pip install pytest                 # the stdlib-only tests need nothing else
-python -m pytest -v                # 116 run, heavy file skipped if deps are missing
+python -m pytest -q -rs            # 133 passed, 1 skipped here (132 passed, 2 skipped without numpy)
 ```
 
 To run the heavy tests too, install the full stack first:
@@ -66,6 +68,6 @@ python -m pytest -v test_ml_heavy.py
 
 ## Known gaps and next steps
 
-- The heavy tests have not been run in this environment because TensorFlow and scikit-learn are not installed. They need to be run once with `requirements.txt` installed.
+- The TensorFlow tests have not been run in this environment, because `tensorflow` fails to import here. They need to be run once with a working TensorFlow install (`requirements.txt`).
 - `train.ipynb` is unchanged. It still has its own copy of the pipeline and the known issues listed in `README.md` (the test-set scaler refit, and no saved submission).
 - Next steps: move the notebook's pipeline onto these helpers, so the notebook and the tests use the same code; save the submission file from the notebook.
