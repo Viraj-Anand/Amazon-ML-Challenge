@@ -2,7 +2,7 @@
 
 ## Status
 
-- `pytest` passes: **39 passed, 1 skipped, exit code 0** (Python 3.11.9, pytest 9.0.3).
+- `pytest` passes: **116 passed, 1 skipped, exit code 0** (Python 3.11.9, pytest 9.0.3). Per file: `test_ml_challenge.py` 93, `test_ml_edge_cases.py` 23, `test_ml_heavy.py` 1 skipped. Counts as of the latest run, not the earlier 39-test version described below.
 - The skipped test is `test_ml_heavy.py`. It is skipped because `tensorflow` is not installed in this environment (`SKIPPED ... could not import 'tensorflow'`). Its TensorFlow, scikit-learn and numpy tests have **not been run** here.
 
 ## What was wrong
@@ -38,7 +38,7 @@
 
 ### `test_ml_challenge.py` (rewritten)
 
-39 stdlib-only tests cover:
+The stdlib-only tests in this file (an earlier count of 39; the current suite is 93 here plus 23 in `test_ml_edge_cases.py`) cover:
 - percentile parity with the expected values, plus its error cases;
 - outlier detection and removal, including empty input, negative and zero factors;
 - trimming, including strict bounds, empty input, missing key, and invalid bounds;
@@ -54,7 +54,7 @@ Starts with `pytest.importorskip` for `numpy`, `sklearn` and `tensorflow`, so it
 
 ```
 pip install pytest                 # the stdlib-only tests need nothing else
-python -m pytest -v                # 39 run, heavy file skipped if deps are missing
+python -m pytest -v                # 116 run, heavy file skipped if deps are missing
 ```
 
 To run the heavy tests too, install the full stack first:

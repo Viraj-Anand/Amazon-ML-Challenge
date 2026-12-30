@@ -1,4 +1,8 @@
 __pycache__/
+*.pyc
+.pytest_cache/
+.env
+pytest-of-*/
 .ipynb_checkpoints/
 .venv/
 *.csv

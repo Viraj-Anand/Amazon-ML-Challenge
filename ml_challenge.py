@@ -12,7 +12,10 @@ import math
 import os
 import statistics
 import warnings
-from typing import Dict, List, Sequence, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Sequence, Tuple
+
+if TYPE_CHECKING:  # imported for type checkers only; never at runtime
+    import numpy as np
 
 TARGET = "PRODUCT_LENGTH"
 ID_COLUMN = "PRODUCT_ID"
@@ -36,7 +39,8 @@ def _percentile(sorted_vals: Sequence[float], q: float) -> float:
     return sorted_vals[lo] + (sorted_vals[hi] - sorted_vals[lo]) * (pos - lo)
 
 
-def _iqr_bounds(values: Sequence[float], iqr_factor: float):
+def _iqr_bounds(values: Sequence[float], iqr_factor: float) -> Tuple[float, float]:
+    """Return the (lower, upper) IQR fences for values. Raises ValueError on bad input."""
     if len(values) == 0:
         raise ValueError("data must not be empty")
     # Reject NaN and inf too: inf * 0 (zero IQR) gives NaN fences, which silently drop every value.
@@ -146,8 +150,13 @@ def load_rows(path: str) -> List[Dict[str, str]]:
     return [row for _, row in _read_rows_with_lines(path)]
 
 
-def save_submission(path: str, ids: Sequence, predictions: Sequence[float]) -> None:
-    """Write a submission CSV with columns PRODUCT_ID, PRODUCT_LENGTH."""
+def save_submission(path: str, ids: Sequence[Any], predictions: Sequence[float]) -> None:
+    """Write a submission CSV with columns PRODUCT_ID, PRODUCT_LENGTH.
+
+    Validates everything before the file is opened, so a bad input never leaves a
+    partial file behind. Raises ValueError for mismatched lengths, blank or duplicate
+    ids, and predictions that are not finite numbers.
+    """
     if len(ids) != len(predictions):
         raise ValueError("ids and predictions must have the same length")
     seen = set()
@@ -323,9 +332,10 @@ def product_types_missing_from_train(train_rows: Sequence[Dict], test_rows: Sequ
 # Heavy ML helpers (lazy imports: numpy / scikit-learn / TensorFlow)
 # ---------------------------------------------------------------------------
 
-def scale_data(X_train, X_test):
+def scale_data(X_train: Any, X_test: Any) -> Tuple[Any, Any, Any]:
     """Fit a RobustScaler on X_train only and transform both sets.
 
+    X_train and X_test are 2-D array-likes (for example numpy arrays or DataFrames).
     Returns (scaler, X_train_scaled, X_test_scaled). Fitting on the training
     rows only avoids leaking test-set statistics into the model.
     """
@@ -337,8 +347,12 @@ def scale_data(X_train, X_test):
     return scaler, X_train_scaled, X_test_scaled
 
 
-def build_model(input_dim: int):
-    """Build the dense network used in the notebook (4 hidden layers, 1 output)."""
+def build_model(input_dim: int) -> Any:
+    """Build the dense network used in the notebook (4 hidden layers, 1 output).
+
+    Returns a compiled Keras model (Adam, MSE loss, MAE metric). Raises ValueError
+    if input_dim is less than 1. Imports TensorFlow only when called.
+    """
     if input_dim < 1:
         raise ValueError("input_dim must be at least 1")
     import tensorflow as tf
@@ -356,13 +370,29 @@ def build_model(input_dim: int):
     return model
 
 
-def train_model(model, X_train, y_train, X_val, y_val, epochs: int = 20, verbose: int = 0):
-    """Fit the model and return the Keras History object."""
+def train_model(
+    model: Any,
+    X_train: Any,
+    y_train: Any,
+    X_val: Any,
+    y_val: Any,
+    epochs: int = 20,
+    verbose: int = 0,
+) -> Any:
+    """Fit the model and return the Keras History object.
+
+    epochs defaults to 20, as in the notebook. Validation metrics are computed on
+    (X_val, y_val) after each epoch.
+    """
     return model.fit(X_train, y_train, epochs=epochs, validation_data=(X_val, y_val), verbose=verbose)
 
 
-def evaluate_model(model, X_test, y_test):
-    """Return (MAE, MAPE, challenge score) on the given data."""
+def evaluate_model(model: Any, X_test: Any, y_test: Any) -> Tuple[float, float, float]:
+    """Return (MAE, MAPE, challenge score) on the given data.
+
+    MAE is in the same units as PRODUCT_LENGTH. MAPE is a fraction (0.1 == 10%).
+    The challenge score is clamp(100 * (1 - MAPE), 0, 100).
+    """
     import numpy as np
 
     y_pred = np.asarray(model.predict(X_test)).flatten()
@@ -372,10 +402,11 @@ def evaluate_model(model, X_test, y_test):
     return mae, mape(y_true, y_pred), challenge_score(y_true, y_pred)
 
 
-def predict(model, scaler, X):
+def predict(model: Any, scaler: Any, X: Any) -> "np.ndarray":
     """Scale X with a fitted scaler and return predictions as a 1-D array.
 
-    Raises ValueError if X has no rows (consistent with the other helpers).
+    scaler must already be fitted (see scale_data). Raises ValueError if X has
+    no rows (consistent with the other helpers).
     """
     if X is None or len(X) == 0:
         raise ValueError("X must contain at least one row")
@@ -401,6 +432,12 @@ def baseline_score(train_path: str, test_path: str) -> float:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """Command-line entry point. Returns 0 on success.
+
+    Subcommands: ``baseline TRAIN TEST OUT`` writes a submission CSV, and
+    ``score TRAIN LABELLED`` prints the baseline's challenge score. Invalid
+    arguments exit through argparse (SystemExit with status 2).
+    """
     import argparse
 
     ap = argparse.ArgumentParser(description="Median-by-product-type baseline.")
