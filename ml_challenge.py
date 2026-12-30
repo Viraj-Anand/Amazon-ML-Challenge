@@ -11,6 +11,7 @@ import csv
 import math
 import os
 import statistics
+import sys
 import warnings
 from typing import TYPE_CHECKING, Any, Dict, List, Sequence, Tuple
 
@@ -420,23 +421,41 @@ def predict(model: Any, scaler: Any, X: Any) -> "np.ndarray":
 # Script entry point: a quick stdlib-only sanity check (no ML libraries needed)
 # ---------------------------------------------------------------------------
 
+def _read_header(path: str) -> List[str]:
+    """Return the header row of a CSV file (empty list if the file is empty)."""
+    with open(path, newline="", encoding="utf-8-sig") as fh:
+        return next(csv.reader(fh), [])
+
+
 def baseline_score(train_path: str, test_path: str) -> float:
     """Challenge score of the median-by-type baseline on a labelled file.
 
     test_path must contain TARGET (e.g. a held-out slice of train.csv); the
-    baseline is fitted on train_path only.
+    baseline is fitted on train_path only. Raises ValueError, naming the file
+    or row, if the labelled file lacks TARGET or has a non-numeric value there.
     """
     train_rows, test_rows = load_rows(train_path), load_rows(test_path)
+    if TARGET not in _read_header(test_path):
+        raise ValueError(f"labelled file must contain {TARGET}: {test_path}")
+    truths = []
+    for i, r in enumerate(test_rows):
+        try:
+            truths.append(float(r[TARGET]))
+        except (TypeError, ValueError):
+            raise ValueError(
+                f"row at index {i}: {TARGET} is not a number: {r[TARGET]!r}"
+            ) from None
     preds = median_by_type_predictions(train_rows, test_rows)
-    return challenge_score([float(r[TARGET]) for r in test_rows], preds)
+    return challenge_score(truths, preds)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Command-line entry point. Returns 0 on success.
+    """Command-line entry point. Returns 0 on success, 1 on a data or file error.
 
     Subcommands: ``baseline TRAIN TEST OUT`` writes a submission CSV, and
-    ``score TRAIN LABELLED`` prints the baseline's challenge score. Invalid
-    arguments exit through argparse (SystemExit with status 2).
+    ``score TRAIN LABELLED`` prints the baseline's challenge score. Missing files
+    and invalid data print a single ``error:`` line to stderr (no traceback) and
+    return 1. Invalid arguments exit through argparse (SystemExit with status 2).
     """
     import argparse
 
@@ -450,11 +469,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("train")
     p.add_argument("labelled")
     args = ap.parse_args(argv)
-    if args.cmd == "baseline":
-        write_median_by_type_submission(args.train, args.test, args.out)
-        print(f"wrote {args.out}")
-    else:
-        print(f"baseline score: {baseline_score(args.train, args.labelled):.2f}")
+    try:
+        if args.cmd == "baseline":
+            write_median_by_type_submission(args.train, args.test, args.out)
+            print(f"wrote {args.out}")
+        else:
+            print(f"baseline score: {baseline_score(args.train, args.labelled):.2f}")
+    except (OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
     return 0
 
 
