@@ -1,83 +1,85 @@
-# Progress report: clear errors for non-finite labelled targets
+# Progress report: imp18
 
-## Scope of this branch
+## Branch and commits
 
-Branch: `builder/imp17_amazon`. Git history (oldest first): `2d461ba` (`baseline`), `e22de22` (`start`), `6be7840` (`implementation (claude)`), `1a35b54` (`before correction 1`), `df5cc51` (`correction 1`, contains this change), `3d004d7` (`before correction 2`, HEAD).
+Branch: `builder/imp18_amazon`. HEAD is `e63fb54`. Commits, oldest first (`git log --oneline`):
 
-This branch makes one improvement:
+- `2cb0d62` (`baseline`): the project files. It also committed 378 generated pytest temp files under `pytest-of-unknown/`.
+- `713db02` (`start`): no file changes.
+- `eb8f260` (`implementation (claude)`): the change described below.
+- `0c919cf` (`before correction 1`): no file changes.
+- `614a3d3` (`correction 1`): changes `PROGRESS.md` only.
+- `e63fb54` (`before correction 2`, HEAD): no file changes.
 
-**`baseline_score` and the `score` command reject `nan` and `inf` targets with a row-specific error that names the file.**
+## What eb8f260 changes
 
-- Before: `float()` accepts `nan` and `inf`, so they got past the per-row check. `mape` later rejected them with `value at index 1 is not finite: y_true=nan, y_pred=15.0`. That message used an index into the list, did not name the file, and differed from the non-numeric message.
-- After: `baseline_score` checks each target as it reads it. The error reads `row at index 1: PRODUCT_LENGTH is not a finite number: 'nan' in <file>`. The non-numeric message also now names the file.
-
-Files changed in `df5cc51`:
-
-- `ml_challenge.py`: `baseline_score` (finite check, file name in both messages).
-- `test_ml_cli_errors.py`: three new tests (below).
-
-Since then, `README.md` and `PROGRESS.md` were updated to match the measured results below. No code changed in that step.
-
-Check the change yourself:
+`git show --stat eb8f260` (summary and the `.gitignore` line; the other 378 lines are deletions of `pytest-of-unknown/...` files):
 
 ```
-git show df5cc51 -- ml_challenge.py test_ml_cli_errors.py
+ .gitignore                                                          | 1 +
+ ...  (378 files under pytest-of-unknown/pytest-0/ deleted)
+ 379 files changed, 1 insertion(+), 1084 deletions(-)
 ```
 
-## New tests and what each asserts
+- `.gitignore`: adds `pytest-of-*/`. The existing entries (`__pycache__/`, `*.pyc`, `.pytest_cache/`, `.env`) are unchanged.
+- Removes 378 generated pytest temp files from git. Test runs wrote them into the repo, and the baseline had committed them, so they showed up in every diff.
+- `test_repo_hygiene.py` checks the rule: `.gitignore` keeps its entries, pytest artifacts match an ignore rule, and none are tracked. The git-based checks skip outside a git checkout.
 
-"Pre-change" means `ml_challenge.py` from `df5cc51^` (`1a35b54`, the commit before the change), copied with the current `test_ml_cli_errors.py` and `pyproject.toml` into a scratch folder. Only the three new tests were run there: all three failed (`3 failed`).
-
-| Test | Assertion | Pre-change result (measured) |
-|---|---|---|
-| `test_cli_score_nan_target_names_row_and_file` | `score` returns 1; stderr contains `row at index 1`, `'nan'`, `finite`, the file name `l.csv`, and not `value at index` | FAILED |
-| `test_cli_score_inf_target_is_an_error` | `score` returns 1; stderr contains `row at index 0` and no `Traceback` | FAILED |
-| `test_baseline_score_raises_row_error_for_inf_target` | `baseline_score` raises `ValueError` matching `row at index 1: PRODUCT_LENGTH is not a finite` for `-inf` in row 2 | FAILED: `ValueError: value at index 1 is not finite: y_true=-inf, y_pred=30.0` |
-
-On the final tree, the three new tests pass (`3 passed in 0.03s`, run twice).
+**Correction to earlier notes:** `eb8f260` does not change `ml_challenge.py` or `test_ml_cli_errors.py`. The NaN/inf change is not in this branch's commit. `git log -S "is not a finite number"` finds only `2cb0d62` (`baseline`). The finite check in `baseline_score` and the three tests for it (`test_cli_score_nan_target_names_row_and_file`, `test_cli_score_inf_target_is_an_error`, `test_baseline_score_raises_row_error_for_inf_target`) are already in the baseline. This branch did not add them.
 
 ## Measured results
 
-Python 3.11.9 on Windows 11 (`python --version` in this session). CI uses Python 3.12, which is not installed here. Exit codes were 0 for both commands below.
+Python 3.11.9 on Windows 11. Two runs on the same tree, both with the output pasted from the run:
+
+**1. Clean virtual environment** (`venv` containing only `numpy pandas scikit-learn pytest ruff`, no TensorFlow, created outside the repo):
 
 ```
 $ PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest -q -rs
-SKIPPED [1] test_ml_heavy.py:7: could not import 'tensorflow': No module named 'tensorflow.python'
-136 passed, 1 skipped in 2.26s
+........................................................................ [ 52%]
+................................................................         [100%]
+=========================== short test summary info ===========================
+SKIPPED [1] test_ml_heavy.py:7: could not import 'tensorflow': No module named 'tensorflow'
+136 passed, 1 skipped in 4.75s
 
 $ python -m ruff check .
 All checks passed!
 ```
 
-Bare run, without the autoload workaround (exit code 1):
+**2. System Python** (the only interpreter on this machine, which has numpy, pandas, scikit-learn, pytest and ruff installed):
 
 ```
-$ python -m pytest -q
-...
-ModuleNotFoundError: No module named 'libvcs'
+$ PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest -q -rs
+........................................................................ [ 52%]
+................................................................         [100%]
+=========================== short test summary info ===========================
+SKIPPED [1] test_ml_heavy.py:7: could not import 'tensorflow': No module named 'tensorflow.python'
+136 passed, 1 skipped in 3.57s
+
+$ python -m ruff check .
+All checks passed!
 ```
 
-One targeted run of the three new tests, done right after a full run, reported `1 passed, 2 errors` with no error text captured. The next three runs of the same tests passed, and the whole of `test_ml_cli_errors.py` passed (`12 passed`). The cause of the first run's errors was not identified, so treat it as unexplained rather than fixed.
+- The skip count is **1**. `test_ml_heavy.py` calls `pytest.importorskip("tensorflow")` at module level, so its six tests are skipped as one entry when TensorFlow is absent.
+- **With TensorFlow: not run.** I tried to install `requirements.txt` into a clean venv, but the install failed with `No space left on device` (the C: drive had about 1.1 GB free). The six TensorFlow tests have not been executed on this machine.
+- **Python 3.12 (CI's version): not run.** `py -0p` lists only Python 3.11, so no 3.12 interpreter is available here. The repo has no git remote, so the GitHub Actions workflow has not run either. The CI steps (`pip install numpy pandas scikit-learn pytest`, `pip install ruff`, `ruff check .`, `pytest -q`) have not been run on 3.12.
+- The hygiene tests were checked in both modes. In the git checkout, `test_repo_hygiene.py` gives `3 passed`. In a copy with no `.git` directory, it gives `1 passed, 2 skipped` (`not a git checkout`).
 
 ## Environment note: plugin autoload
 
-On this machine a bare `python -m pytest -q` fails at startup with `ModuleNotFoundError: No module named 'libvcs'`. A `pytest11` entry point from another package in the same Python site-packages causes it. This repository uses no pytest plugins, and it cannot disable autoload from `pyproject.toml`, because the failure happens before configuration is read. The workaround is `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`. CI does not have the unrelated package, so CI runs `pytest -q` without the variable.
+On this machine a bare `python -m pytest -q` (system Python) fails at startup with `ModuleNotFoundError: No module named 'libvcs'`. A `pytest11` entry point from another package in the system site-packages causes it. The repo uses no pytest plugins, and `pyproject.toml` cannot prevent this, because the failure happens before configuration is read. The workaround is `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`. The clean venv does not contain `libvcs`, so it does not hit this failure. CI does not have that package.
 
 ## How to run the tests
 
 ```
 pip install numpy pandas scikit-learn pytest ruff
-PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest -q -rs   # all pass; the one skip is the TensorFlow test
+PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest -q -rs   # 136 passed, 1 skipped (TensorFlow module, when TF is absent)
 ruff check .                                              # All checks passed!
 ```
 
-The exact counts for the final tree are in [Measured results](#measured-results). Re-run the commands to check them on your machine.
-
-To run the TensorFlow tests too, install `requirements.txt` first. They are not run in CI.
+Install `requirements.txt` to run the six TensorFlow tests too. They are not run in CI.
 
 ## Known gaps
 
-- Python 3.12 (CI's version) has not been run locally. Before merging, run the CI steps on 3.12 and update [Measured results](#measured-results) if they differ.
-- The TensorFlow test in `test_ml_heavy.py` was not run because TensorFlow fails to import here.
-- The `libvcs` autoload failure is an environment issue on this machine. It has not been reproduced in a clean environment.
-- The intermittent `2 errors` above has not been explained or reproduced beyond the runs listed.
+- Python 3.12 has not been run. Before merging, run the CI steps on 3.12, or push the branch and read the GitHub Actions result, then record the outcome here.
+- The six TensorFlow tests in `test_ml_heavy.py` have not been run. TensorFlow could not be installed on this machine (disk space).
+- The `libvcs` autoload failure is an environment issue on this machine. It is not reproduced in the clean venv.
