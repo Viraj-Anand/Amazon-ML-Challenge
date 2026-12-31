@@ -460,11 +460,20 @@ def baseline_score(train_path: str, test_path: str) -> float:
     truths = []
     for i, r in enumerate(test_rows):
         try:
-            truths.append(float(r[TARGET]))
+            value = float(r[TARGET])
         except (TypeError, ValueError):
             raise ValueError(
-                f"row at index {i}: {TARGET} is not a number: {r[TARGET]!r}"
+                f"row at index {i}: {TARGET} is not a number: {r[TARGET]!r} "
+                f"in {test_path}"
             ) from None
+        # float() accepts 'nan' and 'inf'; catch them here so the error names the row
+        # and file, instead of the generic mape message.
+        if not math.isfinite(value):
+            raise ValueError(
+                f"row at index {i}: {TARGET} is not a finite number: {r[TARGET]!r} "
+                f"in {test_path}"
+            )
+        truths.append(value)
     preds = median_by_type_predictions(train_rows, test_rows)
     return challenge_score(truths, preds)
 

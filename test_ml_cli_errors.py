@@ -84,3 +84,28 @@ def test_baseline_score_perfect_when_labels_match_type_median(tmp_path, train):
     # Type A median is 15, type B median is 30; labels equal those medians.
     labelled = _write(tmp_path / "l.csv", TRAIN_HEADER + "4,A,15\n5,B,30\n")
     assert m.baseline_score(train, labelled) == pytest.approx(100.0)
+
+
+def test_cli_score_nan_target_names_row_and_file(tmp_path, train, capsys):
+    labelled = _write(tmp_path / "l.csv", TRAIN_HEADER + "4,A,15\n5,A,nan\n")
+    assert m.main(["score", train, labelled]) == 1
+    err = capsys.readouterr().err
+    assert "row at index 1" in err
+    assert "'nan'" in err
+    assert "finite" in err
+    assert "l.csv" in err
+    assert "value at index" not in err
+
+
+def test_cli_score_inf_target_is_an_error(tmp_path, train, capsys):
+    labelled = _write(tmp_path / "l.csv", TRAIN_HEADER + "4,A,inf\n")
+    assert m.main(["score", train, labelled]) == 1
+    err = capsys.readouterr().err
+    assert "row at index 0" in err
+    assert "Traceback" not in err
+
+
+def test_baseline_score_raises_row_error_for_inf_target(tmp_path, train):
+    labelled = _write(tmp_path / "l.csv", TRAIN_HEADER + "4,A,15\n5,B,-inf\n")
+    with pytest.raises(ValueError, match="row at index 1: PRODUCT_LENGTH is not a finite"):
+        m.baseline_score(train, labelled)

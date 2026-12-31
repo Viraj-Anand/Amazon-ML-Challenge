@@ -119,7 +119,7 @@ Two sets of numbers are reported here, and they come from different places.
 
 The 96.27 is **not a leaderboard score**. It is measured on data with the shortest and longest 10% removed, so it is probably higher than the score on the full range. The notebook does not save a submission file.
 
-**Tests:** run `python -m pytest -q -rs`. Without TensorFlow (the CI setup, and the setup measured in [PROGRESS.md](PROGRESS.md)) the result is **133 passed, 1 skipped** on Python 3.11.9. The skipped test is the TensorFlow test in `test_ml_heavy.py`, and `-rs` prints the reason. CI ([tests.yml](.github/workflows/tests.yml)) runs `ruff check .` and `pytest -q` on Python 3.12, which has not been verified locally yet. Install `requirements.txt` to run the TensorFlow tests too.
+**Tests:** run `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest -q -rs`. The variable is needed on machines where an unrelated installed pytest plugin fails to import (on the author's machine, `libvcs`); without it, pytest stops at startup before running any test. Without TensorFlow (the CI setup) all tests pass except the TensorFlow test in `test_ml_heavy.py`, which is skipped, and `-rs` prints the reason. The exact counts and output from the latest measured run are in [PROGRESS.md](PROGRESS.md#measured-results). CI ([tests.yml](.github/workflows/tests.yml)) runs `ruff check .` and `pytest -q` on Python 3.12, which has not been verified locally yet. Install `requirements.txt` to run the TensorFlow tests too.
 
 I have not produced a baseline score on the full data, so I cannot give a number for how much the network adds over the median-by-type baseline.
 

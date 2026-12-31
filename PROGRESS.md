@@ -1,57 +1,83 @@
-# Progress report: repository hygiene for pytest artifacts
+# Progress report: clear errors for non-finite labelled targets
 
 ## Scope of this branch
 
-This branch (`builder/imp16_amazon`) makes one change:
+Branch: `builder/imp17_amazon`. Git history (oldest first): `2d461ba` (`baseline`), `e22de22` (`start`), `6be7840` (`implementation (claude)`), `1a35b54` (`before correction 1`), `df5cc51` (`correction 1`, contains this change), `3d004d7` (`before correction 2`, HEAD).
 
-1. `.gitignore` gets a `pytest-of-*/` rule, so pytest's temporary directories are ignored.
-2. The 62 `pytest-of-unknown/pytest-0/...` files that had been committed are removed from the index (`git rm --cached`). They stay on disk.
-3. `test_repo_hygiene.py` (already on `main`) checks the `.gitignore` entries, that pytest temp output is ignored by git, and that no `pytest-of-` files are tracked.
+This branch makes one improvement:
 
-The `ml_challenge.py` rewrite, `test_ml_challenge.py`, `test_ml_heavy.py` and `test_ml_cli_errors.py` were not changed by this branch. They are already in the baseline commit `677180f` on `main`, so they are not part of this branch's diff.
+**`baseline_score` and the `score` command reject `nan` and `inf` targets with a row-specific error that names the file.**
 
-Check the diff yourself:
+- Before: `float()` accepts `nan` and `inf`, so they got past the per-row check. `mape` later rejected them with `value at index 1 is not finite: y_true=nan, y_pred=15.0`. That message used an index into the list, did not name the file, and differed from the non-numeric message.
+- After: `baseline_score` checks each target as it reads it. The error reads `row at index 1: PRODUCT_LENGTH is not a finite number: 'nan' in <file>`. The non-numeric message also now names the file.
+
+Files changed in `df5cc51`:
+
+- `ml_challenge.py`: `baseline_score` (finite check, file name in both messages).
+- `test_ml_cli_errors.py`: three new tests (below).
+
+Since then, `README.md` and `PROGRESS.md` were updated to match the measured results below. No code changed in that step.
+
+Check the change yourself:
 
 ```
-git diff --stat main...builder/imp16_amazon
-git log --oneline main..builder/imp16_amazon
+git show df5cc51 -- ml_challenge.py test_ml_cli_errors.py
 ```
+
+## New tests and what each asserts
+
+"Pre-change" means `ml_challenge.py` from `df5cc51^` (`1a35b54`, the commit before the change), copied with the current `test_ml_cli_errors.py` and `pyproject.toml` into a scratch folder. Only the three new tests were run there: all three failed (`3 failed`).
+
+| Test | Assertion | Pre-change result (measured) |
+|---|---|---|
+| `test_cli_score_nan_target_names_row_and_file` | `score` returns 1; stderr contains `row at index 1`, `'nan'`, `finite`, the file name `l.csv`, and not `value at index` | FAILED |
+| `test_cli_score_inf_target_is_an_error` | `score` returns 1; stderr contains `row at index 0` and no `Traceback` | FAILED |
+| `test_baseline_score_raises_row_error_for_inf_target` | `baseline_score` raises `ValueError` matching `row at index 1: PRODUCT_LENGTH is not a finite` for `-inf` in row 2 | FAILED: `ValueError: value at index 1 is not finite: y_true=-inf, y_pred=30.0` |
+
+On the final tree, the three new tests pass (`3 passed in 0.03s`, run twice).
 
 ## Measured results
 
-Python 3.11.9 on Windows 11, with `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1` (see the note below).
-
-CI-style environment: numpy, pandas, scikit-learn, pytest, ruff. No TensorFlow installed.
+Python 3.11.9 on Windows 11 (`python --version` in this session). CI uses Python 3.12, which is not installed here. Exit codes were 0 for both commands below.
 
 ```
 $ PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest -q -rs
 SKIPPED [1] test_ml_heavy.py:7: could not import 'tensorflow': No module named 'tensorflow.python'
-133 passed, 1 skipped in 1.99s
-exit=0
+136 passed, 1 skipped in 2.26s
 
 $ python -m ruff check .
 All checks passed!
 ```
 
-- **Python 3.12 (CI's version) is not verified.** No Python 3.12 interpreter is installed on this machine, so CI's exact run has not been reproduced here. The numbers above are from 3.11.9.
-- The skipped test is `test_ml_heavy.py`. It skips because TensorFlow cannot be imported in this environment (`No module named 'tensorflow.python'`). CI does not install TensorFlow, so it is skipped there too.
-- The 3 hygiene tests in `test_repo_hygiene.py` run and pass in a git checkout. Outside a git checkout they skip.
+Bare run, without the autoload workaround (exit code 1):
 
-## Environment note: `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`
+```
+$ python -m pytest -q
+...
+ModuleNotFoundError: No module named 'libvcs'
+```
 
-On this machine, a bare `python -m pytest -q` fails at startup with `ModuleNotFoundError: No module named 'libvcs'`. The error comes from a `pytest11` entry point in another package installed in the same Python 3.11 site-packages. It is not a problem in this repository, which uses no pytest plugins. Setting `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1` skips loading all third-party plugins, and the results above were produced that way.
+One targeted run of the three new tests, done right after a full run, reported `1 passed, 2 errors` with no error text captured. The next three runs of the same tests passed, and the whole of `test_ml_cli_errors.py` passed (`12 passed`). The cause of the first run's errors was not identified, so treat it as unexplained rather than fixed.
+
+## Environment note: plugin autoload
+
+On this machine a bare `python -m pytest -q` fails at startup with `ModuleNotFoundError: No module named 'libvcs'`. A `pytest11` entry point from another package in the same Python site-packages causes it. This repository uses no pytest plugins, and it cannot disable autoload from `pyproject.toml`, because the failure happens before configuration is read. The workaround is `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`. CI does not have the unrelated package, so CI runs `pytest -q` without the variable.
 
 ## How to run the tests
 
 ```
 pip install numpy pandas scikit-learn pytest ruff
-python -m pytest -q -rs     # 133 passed, 1 skipped on Python 3.11.9 (no TensorFlow)
-ruff check .                # All checks passed!
+PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest -q -rs   # all pass; the one skip is the TensorFlow test
+ruff check .                                              # All checks passed!
 ```
+
+The exact counts for the final tree are in [Measured results](#measured-results). Re-run the commands to check them on your machine.
 
 To run the TensorFlow tests too, install `requirements.txt` first. They are not run in CI.
 
 ## Known gaps
 
-- Python 3.12 has not been run locally. Before merging, run the CI steps on 3.12 and update the counts here if they differ.
-- The TensorFlow tests in `test_ml_heavy.py` were not run in this session because TensorFlow fails to import here.
+- Python 3.12 (CI's version) has not been run locally. Before merging, run the CI steps on 3.12 and update [Measured results](#measured-results) if they differ.
+- The TensorFlow test in `test_ml_heavy.py` was not run because TensorFlow fails to import here.
+- The `libvcs` autoload failure is an environment issue on this machine. It has not been reproduced in a clean environment.
+- The intermittent `2 errors` above has not been explained or reproduced beyond the runs listed.
