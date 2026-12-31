@@ -1,51 +1,45 @@
-# Progress report: imp18
+# Progress report: imp19
 
 ## Branch and commits
 
-Branch: `builder/imp18_amazon`. HEAD is `e63fb54`. Commits, oldest first (`git log --oneline`):
+Branch: `builder/imp19_amazon`. HEAD is `eb61fce` (`correction 3`). Commits, oldest first:
 
-- `2cb0d62` (`baseline`): the project files. It also committed 378 generated pytest temp files under `pytest-of-unknown/`.
-- `713db02` (`start`): no file changes.
-- `eb8f260` (`implementation (claude)`): the change described below.
-- `0c919cf` (`before correction 1`): no file changes.
-- `614a3d3` (`correction 1`): changes `PROGRESS.md` only.
-- `e63fb54` (`before correction 2`, HEAD): no file changes.
+- `ac03ce5` (`baseline`): the project files. It also committed 579 generated pytest temp files under `pytest-of-unknown/`.
+- `281655e` (`start`): no file changes.
+- `4f0d8aa` (`implementation (claude)`): adds the `.gitignore` rule `pytest-of-*/` and removes the 579 generated pytest files from git.
+- `df4c7d0` (`before correction 1`): no file changes.
+- `e20210b` (`correction 1`): changes `PROGRESS.md`.
+- `fc4697b` (`before correction 2`): no file changes.
+- `eb61fce` (`correction 3`): changes `PROGRESS.md` and `test_repo_hygiene.py`. The hygiene test no longer runs git (see below).
 
-## What eb8f260 changes
+The working tree was clean when this file was written. Nothing is uncommitted.
 
-`git show --stat eb8f260` (summary and the `.gitignore` line; the other 378 lines are deletions of `pytest-of-unknown/...` files):
+## What 4f0d8aa changes
+
+`git show --stat 4f0d8aa` (the summary line; the other lines are deletions of `pytest-of-unknown/...` files):
 
 ```
- .gitignore                                                          | 1 +
- ...  (378 files under pytest-of-unknown/pytest-0/ deleted)
- 379 files changed, 1 insertion(+), 1084 deletions(-)
+ 580 files changed, 1 insertion(+), 1666 deletions(-)
 ```
 
 - `.gitignore`: adds `pytest-of-*/`. The existing entries (`__pycache__/`, `*.pyc`, `.pytest_cache/`, `.env`) are unchanged.
-- Removes 378 generated pytest temp files from git. Test runs wrote them into the repo, and the baseline had committed them, so they showed up in every diff.
-- `test_repo_hygiene.py` checks the rule: `.gitignore` keeps its entries, pytest artifacts match an ignore rule, and none are tracked. The git-based checks skip outside a git checkout.
+- Removes 579 generated pytest temp files from git. Test runs wrote them into the repo, and the baseline had committed them, so they showed up in every diff.
 
-**Correction to earlier notes:** `eb8f260` does not change `ml_challenge.py` or `test_ml_cli_errors.py`. The NaN/inf change is not in this branch's commit. `git log -S "is not a finite number"` finds only `2cb0d62` (`baseline`). The finite check in `baseline_score` and the three tests for it (`test_cli_score_nan_target_names_row_and_file`, `test_cli_score_inf_target_is_an_error`, `test_baseline_score_raises_row_error_for_inf_target`) are already in the baseline. This branch did not add them.
+## What eb61fce changes to test_repo_hygiene.py
+
+The earlier version ran the `git` executable and called `pytest.skip('not a git checkout')` when `.git` or `git` was missing. That made hygiene tests skip silently. The committed version runs no subprocess:
+
+- `.gitignore` is checked with `fnmatch` against directory rules.
+- The "not tracked" check reads `.git/index` directly and parses index versions 2, 3, and 4. It follows `.git` files that contain `gitdir:`.
+- If there is no git metadata, the tracked-files test **fails** with `no git metadata found`. Set `IMPORTANT_NO_GIT_OK=1` to skip that one test instead. It is not skipped by default.
+
+The three test names are unchanged.
 
 ## Measured results
 
-Python 3.11.9 on Windows 11. Two runs on the same tree, both with the output pasted from the run:
+Python 3.11.9 on Windows 11 (system Python). Commands run from the repo root on branch `builder/imp19_amazon`.
 
-**1. Clean virtual environment** (`venv` containing only `numpy pandas scikit-learn pytest ruff`, no TensorFlow, created outside the repo):
-
-```
-$ PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest -q -rs
-........................................................................ [ 52%]
-................................................................         [100%]
-=========================== short test summary info ===========================
-SKIPPED [1] test_ml_heavy.py:7: could not import 'tensorflow': No module named 'tensorflow'
-136 passed, 1 skipped in 4.75s
-
-$ python -m ruff check .
-All checks passed!
-```
-
-**2. System Python** (the only interpreter on this machine, which has numpy, pandas, scikit-learn, pytest and ruff installed):
+**Full suite (the command that gives the reference result):**
 
 ```
 $ PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest -q -rs
@@ -53,33 +47,59 @@ $ PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest -q -rs
 ................................................................         [100%]
 =========================== short test summary info ===========================
 SKIPPED [1] test_ml_heavy.py:7: could not import 'tensorflow': No module named 'tensorflow.python'
-136 passed, 1 skipped in 3.57s
+136 passed, 1 skipped in 1.58s
+```
 
+The one skip is `test_ml_heavy.py`. It calls `pytest.importorskip("tensorflow")` at module level, so its six tests count as one skip when TensorFlow is absent. No hygiene test is skipped.
+
+**Plain `python -m pytest -q` (without the autoload workaround) does not run on this machine.** It stops at startup:
+
+```
+ModuleNotFoundError: No module named 'libvcs'
+```
+
+This comes from a `pytest11` entry point in the system site-packages, outside this repo. See the environment note below.
+
+**Lint:**
+
+```
 $ python -m ruff check .
 All checks passed!
 ```
 
-- The skip count is **1**. `test_ml_heavy.py` calls `pytest.importorskip("tensorflow")` at module level, so its six tests are skipped as one entry when TensorFlow is absent.
-- **With TensorFlow: not run.** I tried to install `requirements.txt` into a clean venv, but the install failed with `No space left on device` (the C: drive had about 1.1 GB free). The six TensorFlow tests have not been executed on this machine.
-- **Python 3.12 (CI's version): not run.** `py -0p` lists only Python 3.11, so no 3.12 interpreter is available here. The repo has no git remote, so the GitHub Actions workflow has not run either. The CI steps (`pip install numpy pandas scikit-learn pytest`, `pip install ruff`, `ruff check .`, `pytest -q`) have not been run on 3.12.
-- The hygiene tests were checked in both modes. In the git checkout, `test_repo_hygiene.py` gives `3 passed`. In a copy with no `.git` directory, it gives `1 passed, 2 skipped` (`not a git checkout`).
+ruff 0.17.6, pytest 9.0.3.
+
+**Failure-path checks (scratch copies outside the repo, run on eb61fce's test file):**
+
+- A `pytest-of-unknown/...` file staged with `git add -f`: `test_no_pytest_temp_artifacts_are_tracked` **FAILS** (`generated pytest artifacts are tracked`). Result: 1 failed, 2 passed.
+- No `.git` directory: the tracked-files test **FAILS** with `no git metadata found`. Result: 1 failed, 2 passed.
+- No `.git` directory with `IMPORTANT_NO_GIT_OK=1`: that test is **SKIPPED** with the opt-out reason, and the other two pass. Result: 2 passed, 1 skipped.
+
+## Checks not run
+
+- **Python 3.12 (CI's version): not run.** Only Python 3.11.9 is installed here. The CI steps have not been run on 3.12.
+- **GitHub Actions: not run.** The workflow has not run on this branch. The workflow installs only numpy, pandas, scikit-learn, pytest, and ruff. It does not install `requirements.txt`, so the TensorFlow tests in `test_ml_heavy.py` are skipped in CI.
+- **TensorFlow tests (six in `test_ml_heavy.py`): not run.** `import tensorflow` fails in this environment. Installing `requirements.txt` to run them has not been attempted.
+- **Plain `python -m pytest -q`: not run successfully** (the `libvcs` crash above).
 
 ## Environment note: plugin autoload
 
-On this machine a bare `python -m pytest -q` (system Python) fails at startup with `ModuleNotFoundError: No module named 'libvcs'`. A `pytest11` entry point from another package in the system site-packages causes it. The repo uses no pytest plugins, and `pyproject.toml` cannot prevent this, because the failure happens before configuration is read. The workaround is `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`. The clean venv does not contain `libvcs`, so it does not hit this failure. CI does not have that package.
+On this machine a bare `python -m pytest -q` fails at startup with `ModuleNotFoundError: No module named 'libvcs'`. A `pytest11` entry point from another package in the system site-packages causes it. The repo uses no pytest plugins, and `pyproject.toml` cannot prevent this, because the failure happens before configuration is read. `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1` is a local workaround only. CI does not have that package.
 
 ## How to run the tests
 
 ```
 pip install numpy pandas scikit-learn pytest ruff
-PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest -q -rs   # 136 passed, 1 skipped (TensorFlow module, when TF is absent)
-ruff check .                                              # All checks passed!
+python -m pytest -q -rs                                   # expected: 136 passed, 1 skipped (TensorFlow module, when TF is absent)
+PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest -q -rs  # local workaround for the libvcs autoload crash
+python -m ruff check .                                    # All checks passed!
 ```
 
-Install `requirements.txt` to run the six TensorFlow tests too. They are not run in CI.
+The first command is the expected CI command. It has not been run in CI, and the plain form was not run on this machine.
 
 ## Known gaps
 
 - Python 3.12 has not been run. Before merging, run the CI steps on 3.12, or push the branch and read the GitHub Actions result, then record the outcome here.
-- The six TensorFlow tests in `test_ml_heavy.py` have not been run. TensorFlow could not be installed on this machine (disk space).
-- The `libvcs` autoload failure is an environment issue on this machine. It is not reproduced in the clean venv.
+- The six TensorFlow tests in `test_ml_heavy.py` have not been run.
+- The v3 extended-flag path in the index parser has no real-git test.
+- The `libvcs` autoload failure is an environment issue on this machine, not a repo defect.
