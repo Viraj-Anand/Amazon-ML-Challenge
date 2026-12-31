@@ -119,7 +119,7 @@ Two sets of numbers are reported here, and they come from different places.
 
 The 96.27 is **not a leaderboard score**. It is measured on data with the shortest and longest 10% removed, so it is probably higher than the score on the full range. The notebook does not save a submission file.
 
-**Verified in this repo** (`python -m pytest -q -rs`, Python 3.11.9, pytest 9.0.3, with numpy, pandas and scikit-learn installed): **133 passed, 1 skipped**. Per file: `test_ml_challenge.py` 93, `test_ml_cli_errors.py` 9, `test_ml_edge_cases.py` 28, `test_repo_hygiene.py` 3, and `test_ml_heavy.py` 1 skipped (the whole module, with the reason `could not import 'tensorflow'`). Without numpy (a fresh venv with only pytest) the result is 132 passed, 2 skipped; the extra skip is in `test_ml_challenge.py`. The TensorFlow tests in `test_ml_heavy.py` have not been run here, because TensorFlow does not import in this environment.
+**Tests:** run `python -m pytest -q -rs`. The pass and skip totals depend on which optional packages (numpy, pandas, scikit-learn, tensorflow) are installed, and `-rs` prints the reason for each skip. The TensorFlow tests in `test_ml_heavy.py` are skipped when TensorFlow cannot be imported. They pass in a venv with `requirements.txt` installed (TensorFlow 2.22.1). CI ([tests.yml](.github/workflows/tests.yml)) runs `ruff check .` and `pytest -q` without TensorFlow, so the heavy tests are skipped in CI; the exact counts are in [PROGRESS.md](PROGRESS.md).
 
 I have not produced a baseline score on the full data, so I cannot give a number for how much the network adds over the median-by-type baseline.
 

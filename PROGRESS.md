@@ -2,10 +2,17 @@
 
 ## Status
 
-- `python -m pytest -q -rs` (Python 3.11.9, pytest 9.0.3, numpy, pandas and scikit-learn installed): **133 passed, 1 skipped, exit code 0**. Per file: `test_ml_challenge.py` 93, `test_ml_cli_errors.py` 9, `test_ml_edge_cases.py` 28, `test_repo_hygiene.py` 3, `test_ml_heavy.py` 1 skipped (the whole module).
-- Without numpy (a fresh venv with only pytest): **132 passed, 2 skipped**. The extra skip is `test_evaluate_model_uses_challenge_score` in `test_ml_challenge.py`, which needs numpy.
-- The skip in `test_ml_heavy.py` is `could not import 'tensorflow': No module named 'tensorflow.python'`. TensorFlow is installed but does not import here. Its TensorFlow tests have **not been run**.
-- The 3 hygiene tests in `test_repo_hygiene.py` check that generated `pytest-of-*` artifacts are git-ignored and untracked. They skip outside a git checkout; they run and pass here.
+Measured results (Windows 11, Python 3.11.9):
+
+- **CI-style venv** (only numpy, pandas, scikit-learn, pytest and ruff, as in `.github/workflows/tests.yml`, no TensorFlow):
+  - `python -m pytest -q -rs`: `SKIPPED [1] test_ml_heavy.py:7: could not import 'tensorflow': No module named 'tensorflow'` then `133 passed, 1 skipped in 2.46s`, exit 0.
+  - `python -m pytest -q`: `133 passed, 1 skipped in 1.98s`, exit 0.
+  - `ruff check .`: `All checks passed!`
+- **Full-stack venv** (`pip install -r requirements.txt` plus pytest, TensorFlow 2.22.1, numpy 2.4.6, scikit-learn 1.9.1, pytest 9.2.0):
+  - `python -m pytest -q -rs` and `python -m pytest -q`: `139 passed in 8.67s` and `139 passed in 8.69s`, exit 0 for both.
+  - `python -m pytest -v test_ml_heavy.py`: all 6 TensorFlow tests `PASSED` (`6 passed in 8.28s`).
+- CI runs Python 3.12. These runs used Python 3.11, so 3.12 is not yet verified.
+- The 3 hygiene tests in `test_repo_hygiene.py` skip outside a git checkout. They run and pass inside one.
 
 ## What was wrong
 
@@ -40,7 +47,7 @@
 
 ### `test_ml_challenge.py` (rewritten)
 
-The stdlib-only tests in this file (93 tests; see the counts in Status) cover:
+The stdlib-only tests in this file cover:
 - percentile parity with the expected values, plus its error cases;
 - outlier detection and removal, including empty input, negative and zero factors;
 - trimming, including strict bounds, empty input, missing key, and invalid bounds;
@@ -56,18 +63,18 @@ Starts with `pytest.importorskip` for `numpy`, `sklearn` and `tensorflow`, so it
 
 ```
 pip install pytest                 # the stdlib-only tests need nothing else
-python -m pytest -q -rs            # 133 passed, 1 skipped here (132 passed, 2 skipped without numpy)
+python -m pytest -q -rs            # CI-style venv: 133 passed, 1 skipped (TensorFlow missing)
 ```
 
 To run the heavy tests too, install the full stack first:
 
 ```
-pip install -r requirements.txt
-python -m pytest -v test_ml_heavy.py
+pip install -r requirements.txt pytest
+python -m pytest -v test_ml_heavy.py   # 6 passed here
 ```
 
 ## Known gaps and next steps
 
-- The TensorFlow tests have not been run in this environment, because `tensorflow` fails to import here. They need to be run once with a working TensorFlow install (`requirements.txt`).
+- The TensorFlow tests pass in a full-stack venv (see Status). CI does not install TensorFlow, so they are skipped in CI and only run when someone installs `requirements.txt`.
 - `train.ipynb` is unchanged. It still has its own copy of the pipeline and the known issues listed in `README.md` (the test-set scaler refit, and no saved submission).
-- Next steps: move the notebook's pipeline onto these helpers, so the notebook and the tests use the same code; save the submission file from the notebook.
+- Next steps: add a CI job that installs `requirements.txt` so `test_ml_heavy.py` runs in CI; move the notebook's pipeline onto these helpers, so the notebook and the tests use the same code; save the submission file from the notebook.

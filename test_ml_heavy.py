@@ -17,15 +17,21 @@ def tiny_xy():
 
 
 def test_scale_data_fits_on_train_only(tiny_xy):
+    from sklearn.preprocessing import RobustScaler
+
     X, _ = tiny_xy
     X_train, X_test = X[:4], np.array([[1000.0]])
     scaler, Xtr_s, Xte_s = mc.scale_data(X_train, X_test)
+    ref = RobustScaler().fit(X_train)
     assert Xtr_s.shape == X_train.shape
     assert Xte_s.shape == X_test.shape
-    # The outlier test value must not change the fitted centre or scale.
-    expected_center = np.median(X_train, axis=0)
-    assert np.allclose(scaler.center_, expected_center)
-    assert Xte_s[0, 0] > 10  # large, because the scaler never saw 1000 during fit
+    assert np.allclose(scaler.center_, ref.center_)
+    assert np.allclose(scaler.scale_, ref.scale_)
+    assert np.allclose(Xtr_s, ref.transform(X_train))
+    assert np.allclose(Xte_s, ref.transform(X_test))
+    # A scaler that also saw the test value would have a different centre/scale.
+    leaky = RobustScaler().fit(np.vstack([X_train, X_test]))
+    assert not np.allclose(Xte_s, leaky.transform(X_test))
 
 
 def test_build_model_architecture():
