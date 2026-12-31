@@ -144,23 +144,39 @@ def _read_rows_with_lines(path: str) -> List[Tuple[int, Dict[str, str]]]:
     header. csv.DictReader would otherwise fill short rows with None and collect extra
     fields under a None key, which later turns into "None" or an empty cell.
     """
+    lines_read = 0  # physical lines pulled from the file; csv.Error can fire mid-line
+
+    def counted_lines(fh):
+        nonlocal lines_read
+        for line in fh:
+            lines_read += 1
+            yield line
+
     with open(path, newline="", encoding="utf-8-sig") as fh:
-        reader = csv.DictReader(fh)
-        if reader.fieldnames is None:
-            raise ValueError(f"file has no header row: {path}")
-        width = len(reader.fieldnames)
-        numbered = []
-        for row in reader:
-            line = reader.line_num
-            if None in row:
-                raise ValueError(
-                    f"line {line}: has more fields than the header ({width})"
-                )
-            if any(value is None for value in row.values()):
-                raise ValueError(
-                    f"line {line}: has fewer fields than the header ({width})"
-                )
-            numbered.append((line, row))
+        reader = csv.DictReader(counted_lines(fh))
+        try:
+            fieldnames = reader.fieldnames
+            if fieldnames is None:
+                raise ValueError(f"file has no header row: {path}")
+            width = len(fieldnames)
+            numbered = []
+            for row in reader:
+                line = reader.line_num
+                if None in row:
+                    raise ValueError(
+                        f"line {line}: has more fields than the header ({width})"
+                    )
+                if any(value is None for value in row.values()):
+                    raise ValueError(
+                        f"line {line}: has fewer fields than the header ({width})"
+                    )
+                numbered.append((line, row))
+        except csv.Error as exc:
+            # e.g. "field larger than field limit": report it like other bad rows
+            # instead of letting a raw csv.Error escape the CLI as a traceback.
+            raise ValueError(
+                f"line {lines_read}: cannot parse CSV: {exc}"
+            ) from exc
         return numbered
 
 

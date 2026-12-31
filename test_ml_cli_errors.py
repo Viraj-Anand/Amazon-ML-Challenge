@@ -97,6 +97,22 @@ def test_cli_score_nan_target_names_row_and_file(tmp_path, train, capsys):
     assert "value at index" not in err
 
 
+def test_cli_oversized_field_is_an_error_not_a_traceback(tmp_path, train, capsys):
+    # csv.Error (field over the csv field limit) is not a ValueError/OSError;
+    # it must still be reported as "line N: cannot parse CSV: ..." with return 1.
+    # The oversized field is on physical line 3 (header is line 1).
+    labelled = _write(
+        tmp_path / "l.csv",
+        TRAIN_HEADER + "4,A,15\n5,A," + "x" * 200_000 + "\n",
+    )
+    assert m.main(["score", train, labelled]) == 1
+    err = capsys.readouterr().err
+    assert err.startswith("error:")
+    assert "line 3" in err
+    assert "cannot parse CSV" in err
+    assert "Traceback" not in err
+
+
 def test_cli_score_inf_target_is_an_error(tmp_path, train, capsys):
     labelled = _write(tmp_path / "l.csv", TRAIN_HEADER + "4,A,inf\n")
     assert m.main(["score", train, labelled]) == 1

@@ -3,7 +3,3 @@ __pycache__/
 .pytest_cache/
 .env
 pytest-of-*/
-.ipynb_checkpoints/
-.venv/
-*.csv
-*.parquet
