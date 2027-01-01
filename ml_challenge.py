@@ -341,7 +341,8 @@ def write_median_by_type_submission(train_path: str, test_path: str, out_path: s
     """
     train_rows = load_rows(train_path)
     test_rows = load_rows(test_path)
-    if test_rows and ID_COLUMN not in test_rows[0]:
+    # Check the header, not the first row, so a header-only file is also caught.
+    if ID_COLUMN not in _read_header(test_path):
         raise ValueError(f"test file must contain {ID_COLUMN}: {test_path}")
     predictions = median_by_type_predictions(train_rows, test_rows)
     save_submission(out_path, [r[ID_COLUMN] for r in test_rows], predictions)

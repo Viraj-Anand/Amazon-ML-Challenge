@@ -171,6 +171,17 @@ def test_edge_header_only_test_file_gives_header_only_submission(tmp_path):
     assert mc.load_submission(str(out)) == []
 
 
+def test_edge_header_only_test_file_missing_id_column_is_rejected(tmp_path):
+    train = tmp_path / "train.csv"
+    test = tmp_path / "test.csv"
+    out = tmp_path / "sub.csv"
+    train.write_text("PRODUCT_ID,PRODUCT_TYPE_ID,PRODUCT_LENGTH\n1,A,10\n", encoding="utf-8")
+    test.write_text("SKU,TYPE\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="PRODUCT_ID"):
+        mc.write_median_by_type_submission(str(train), str(test), str(out))
+    assert not out.exists()
+
+
 # ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
