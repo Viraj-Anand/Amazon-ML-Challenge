@@ -58,13 +58,15 @@ def _iqr_bounds(values: Sequence[float], iqr_factor: float) -> Tuple[float, floa
 def detect_outliers_iqr(values: Sequence[float], iqr_factor: float = 1.5) -> List[float]:
     """Return the values outside the IQR fences. Raises ValueError on empty input."""
     lower, upper = _iqr_bounds(values, iqr_factor)
-    return [float(v) for v in values if v < lower or v > upper]
+    floats = [float(v) for v in values]
+    return [v for v in floats if v < lower or v > upper]
 
 
 def remove_outliers_iqr(values: Sequence[float], iqr_factor: float = 1.5) -> List[float]:
     """Return the values inside the IQR fences. Raises ValueError on empty input."""
     lower, upper = _iqr_bounds(values, iqr_factor)
-    return [float(v) for v in values if lower <= v <= upper]
+    floats = [float(v) for v in values]
+    return [v for v in floats if lower <= v <= upper]
 
 
 def trim_percentiles(rows: List[Dict], lower: float = 0.1, upper: float = 0.9, key: str = TARGET) -> List[Dict]:

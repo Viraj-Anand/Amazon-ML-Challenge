@@ -51,6 +51,14 @@ def test_remove_outliers_iqr_drops_extreme_value():
     assert cleaned == [1.0, 2.0, 3.0, 4.0]
 
 
+def test_outliers_accept_numeric_strings_like_the_validation_does():
+    # _iqr_bounds converts each value with float(), so numeric strings pass validation.
+    # The filters must then compare the converted numbers, not the raw strings.
+    data = ["1", "2", "3", "4", "100"]
+    assert mc.detect_outliers_iqr(data) == [100.0]
+    assert mc.remove_outliers_iqr(data) == [1.0, 2.0, 3.0, 4.0]
+
+
 def test_detect_and_remove_are_complementary():
     data = [1.0, 2.0, 3.0, 4.0, 5.0, 50.0, -40.0]
     outliers = mc.detect_outliers_iqr(data)
