@@ -242,3 +242,16 @@ def test_edge_save_submission_rejects_none_id_without_writing(tmp_path):
     with pytest.raises(ValueError, match="is None"):
         mc.save_submission(str(out), [None], [1.0])
     assert not out.exists()
+
+
+@pytest.mark.parametrize(
+    "y_true,y_pred",
+    [([1.0, None], [1.0, 2.0]), ([1.0, 2.0], [1.0, None]), ([1.0, "abc"], [1.0, 2.0])],
+)
+def test_mape_non_numeric_value_raises_value_error_with_index(y_true, y_pred):
+    # Regression: a None or non-numeric entry escaped as a bare TypeError from float()
+    # (or a ValueError with no index). It must name the index, as the docstring promises.
+    with pytest.raises(ValueError, match="index 1"):
+        mc.mape(y_true, y_pred)
+    with pytest.raises(ValueError, match="index 1"):
+        mc.challenge_score(y_true, y_pred)

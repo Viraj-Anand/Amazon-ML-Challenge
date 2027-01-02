@@ -122,7 +122,12 @@ def mape(y_true: Sequence[float], y_pred: Sequence[float], eps: float = EPS) -> 
         raise ValueError("eps must be a positive finite number")
     pairs = []
     for i, (t, p) in enumerate(zip(y_true, y_pred)):
-        ft, fp = float(t), float(p)
+        try:
+            ft, fp = float(t), float(p)
+        except (TypeError, ValueError):
+            raise ValueError(
+                f"value at index {i} is not a number: y_true={t!r}, y_pred={p!r}"
+            ) from None
         if not (math.isfinite(ft) and math.isfinite(fp)):
             raise ValueError(f"value at index {i} is not finite: y_true={t!r}, y_pred={p!r}")
         pairs.append((ft, fp))
