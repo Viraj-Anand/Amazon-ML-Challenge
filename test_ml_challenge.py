@@ -302,6 +302,17 @@ def test_compute_mae_bad_truth_length_names_line(tmp_path):
         mc.compute_mae(str(sub), str(truth))
 
 
+def test_compute_mae_blank_truth_id_names_line(tmp_path):
+    # Regression: a blank PRODUCT_ID in the truth used to be accepted and then
+    # reported as a misleading "missing from submission (e.g. [''])" error.
+    truth = tmp_path / "truth.csv"
+    truth.write_text("PRODUCT_ID,PRODUCT_LENGTH\n1,10\n,20\n", encoding="utf-8")
+    sub = tmp_path / "sub.csv"
+    sub.write_text("PRODUCT_ID,PRODUCT_LENGTH\n1,10\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="truth line 3: blank PRODUCT_ID"):
+        mc.compute_mae(str(sub), str(truth))
+
+
 def test_error_line_numbers_count_blank_lines(tmp_path):
     # csv skips the blank line, but the file still has it, so the bad row is on line 4.
     sub = tmp_path / "sub.csv"

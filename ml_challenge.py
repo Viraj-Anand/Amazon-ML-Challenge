@@ -272,6 +272,8 @@ def compute_mae(submission_path: str, truth_path: str) -> float:
     truth: Dict[str, float] = {}
     for line, row in truth_numbered:
         pid = (row[ID_COLUMN] or "").strip()
+        if not pid:
+            raise ValueError(f"truth line {line}: blank {ID_COLUMN}")
         if pid in truth:
             raise ValueError(f"truth line {line}: duplicate {ID_COLUMN} {pid!r}")
         try:
